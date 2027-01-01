@@ -77,6 +77,7 @@ final class Session implements Link.Listener {
     private MainActivity desktop;
     private volatile boolean pointerHeld;  // by a game, as last told
     private volatile Rect cursorClip;     // what the desktop was last told of it
+    private volatile int fps;             // last reported frames a second
     private final List<ProgramActivity> programs = new ArrayList<>();
     private PanelActivity front;          // where the user is, or was last
     private final Map<Long, Window> windows = new LinkedHashMap<>();
@@ -320,6 +321,7 @@ final class Session implements Link.Listener {
         }
         SessionService.stop(app);
         needed = false;
+        fps = 0;
         tellAwake();
         windows.clear();
         starting.clear();
@@ -330,6 +332,10 @@ final class Session implements Link.Listener {
         return link;
     }
 
+    int fps() {
+        return fps;
+    }
+
     // ---- Who shows it ----
 
     void attach(MainActivity a) {
@@ -337,6 +343,7 @@ final class Session implements Link.Listener {
         external.setListener(a::onExternalOutputChanged);
         if (cursorClip != null) a.onCursorClip(cursorClip);
         a.onPointerHeld(pointerHeld);
+        a.onFps(fps);
     }
 
     void detach(MainActivity a) {
@@ -527,6 +534,14 @@ final class Session implements Link.Listener {
         if (external.isActive()) external.onFrame(frame, changed);
         MainActivity d = desktop;
         if (d != null) d.onFrame(frame);
+    }
+
+    @Override
+    public void onFps(int fps) {
+        this.fps = fps;
+        if (external.isActive()) external.onFps(fps);
+        MainActivity d = desktop;
+        if (d != null) d.onFps(fps);
     }
 
     @Override

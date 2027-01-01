@@ -141,6 +141,78 @@ final class PanelView extends View {
         return true;
     }
 
+    // The frames-per-second badge: where the user left it, as a share of the view, so it stays on screen at any size.
+    private volatile boolean showFps;
+    private volatile int fps;
+    private final RectF fpsRect = new RectF();
+    private float fpsX = -1, fpsY = -1, fpsGrabX, fpsGrabY;
+    private boolean fpsDragging;
+
+    void setShowFps(boolean on) {
+        showFps = on;
+        invalidate();
+    }
+
+    void setFps(int n) {
+        if (n == fps) return;
+        fps = n;
+        if (showFps) postInvalidateOnAnimation();
+    }
+
+    private void drawFps(Canvas canvas) {
+        if (!showFps || fps <= 0 || getWidth() <= 0 || getHeight() <= 0) return;
+        if (fpsX < 0) {
+            android.content.SharedPreferences prefs = getContext().getSharedPreferences("app", Context.MODE_PRIVATE);
+            fpsX = prefs.getFloat("display_fps_x", 0.02f);
+            fpsY = prefs.getFloat("display_fps_y", 0.02f);
+        }
+        String text = fps + " FPS";
+        textPaint.setTextAlign(Paint.Align.LEFT);
+        textPaint.setTextSize(dp(14));
+        float w = textPaint.measureText(text) + dp(20), h = dp(30);
+        float x = Math.max(0, Math.min(getWidth() - w, fpsX * getWidth()));
+        float y = Math.max(0, Math.min(getHeight() - h, fpsY * getHeight()));
+        fpsRect.set(x, y, x + w, y + h);
+        padPaint.setStyle(Paint.Style.FILL);
+        padPaint.setColor(0x8C000000);
+        canvas.drawRoundRect(fpsRect, dp(8), dp(8), padPaint);
+        textPaint.setColor(Color.WHITE);
+        Paint.FontMetrics m = textPaint.getFontMetrics();
+        canvas.drawText(text, x + dp(10), y + (h - m.ascent - m.descent) / 2f, textPaint);
+    }
+
+    /** A finger on the badge moves it, and nowhere else; it is kept whole on screen. */
+    private boolean fpsTouch(MotionEvent e) {
+        if (!showFps || fps <= 0) {
+            fpsDragging = false;
+            return false;
+        }
+        float x = e.getX(), y = e.getY();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (!fpsRect.contains(x, y)) return false;
+                fpsDragging = true;
+                fpsGrabX = x - fpsRect.left;
+                fpsGrabY = y - fpsRect.top;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!fpsDragging || getWidth() <= 0 || getHeight() <= 0) return false;
+                fpsX = Math.max(0, Math.min(1f - fpsRect.width() / getWidth(), (x - fpsGrabX) / getWidth()));
+                fpsY = Math.max(0, Math.min(1f - fpsRect.height() / getHeight(), (y - fpsGrabY) / getHeight()));
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (!fpsDragging) return false;
+                fpsDragging = false;
+                getContext().getSharedPreferences("app", Context.MODE_PRIVATE).edit()
+                        .putFloat("display_fps_x", fpsX).putFloat("display_fps_y", fpsY).apply();
+                return true;
+            default:
+                return fpsDragging;
+        }
+    }
+
     void setThreeFingerMenu(boolean on) {
         threeFingerMenu = on;
     }
@@ -355,6 +427,7 @@ final class PanelView extends View {
         if (link != null) link.drawDirect(canvas, dst.left, dst.top, dst.width() / b.getWidth(), dst.height() / b.getHeight(), paint);
         if (!composing.isEmpty() && typed == null) drawComposing(canvas, scale);
         if (ownPointer() && (!pointerHidden || hasPointerCapture())) drawCursor(canvas);
+        drawFps(canvas);
         tellPointer();
     }
 
@@ -664,6 +737,7 @@ final class PanelView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (fpsTouch(e)) return true;
         if (link == null) return true;
         if (e.isFromSource(InputDevice.SOURCE_MOUSE)) return onMouse(e);
         if (e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) return onPen(e);

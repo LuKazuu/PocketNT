@@ -435,6 +435,8 @@ final class ExternalOutput {
         v.setSmoothWhenZoomed(prefs.getBoolean(PanelActivity.PREF_SMOOTH_ZOOM, true));
         v.setPointerSize(prefs.getInt("pointer size", 100));
         v.setFillScreen(isFillEnabled(app));
+        v.setShowFps(prefs.getBoolean("display_fps", false));
+        v.setFps(session.fps());
     }
 
     // ---- Frame, cursor and IME updates ----
@@ -443,6 +445,11 @@ final class ExternalOutput {
     void onFrame(Bitmap frame, Rect changed) {
         ExternalDisplayView v = view;
         if (v != null) v.show(frame, changed);
+    }
+
+    void onFps(int fps) {
+        ExternalDisplayView v = view;
+        if (v != null) v.setFps(fps);
     }
 
     void onCaret(Rect c) {
@@ -643,7 +650,11 @@ final class ExternalOutput {
         private final Runnable pointerAgain = this::pointerChanged;
         private final Paint paint = new Paint();
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fpsBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF dst = new RectF();
+        private final RectF fpsRect = new RectF();
+        private volatile boolean showFps;
+        private volatile int fps;
         private final Map<Integer, Integer> held = new TreeMap<>();
         private volatile Bitmap shown;
         private boolean smoothWhenZoomed = true;
@@ -826,6 +837,7 @@ final class ExternalOutput {
             if (covered && session.link() != null) session.link().drawDirect(canvas, dst.left, dst.top, dst.width() / b.getWidth(), dst.height() / b.getHeight(), paint);
             if (!composing.isEmpty()) drawComposing(canvas, scale);
             if (pointerHere) drawCursor(canvas, b);
+            drawFps(canvas);
         }
 
         private boolean cursorSeen() {
@@ -862,6 +874,38 @@ final class ExternalOutput {
             }
             if (!inLayer || pointerHere) invalidate();
             pointerHere = !inLayer;
+        }
+
+        void setShowFps(boolean on) {
+            showFps = on;
+            invalidate();
+        }
+
+        void setFps(int n) {
+            if (n == fps) return;
+            fps = n;
+            if (showFps) postInvalidateOnAnimation();
+        }
+
+        private void drawFps(Canvas canvas) {
+            if (!showFps || fps <= 0 || getWidth() <= 0 || getHeight() <= 0) return;
+            SharedPreferences prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE);
+            float fx = prefs.getFloat("display_fps_x", 0.02f);
+            float fy = prefs.getFloat("display_fps_y", 0.02f);
+            float d = getResources().getDisplayMetrics().density;
+            String text = fps + " FPS";
+            textPaint.setTextAlign(Paint.Align.LEFT);
+            textPaint.setTextSize(14f * d);
+            float w = textPaint.measureText(text) + 20f * d, h = 30f * d;
+            float x = Math.max(0, Math.min(getWidth() - w, fx * getWidth()));
+            float y = Math.max(0, Math.min(getHeight() - h, fy * getHeight()));
+            fpsRect.set(x, y, x + w, y + h);
+            fpsBgPaint.setStyle(Paint.Style.FILL);
+            fpsBgPaint.setColor(0x8C000000);
+            canvas.drawRoundRect(fpsRect, 8f * d, 8f * d, fpsBgPaint);
+            textPaint.setColor(Color.WHITE);
+            Paint.FontMetrics m = textPaint.getFontMetrics();
+            canvas.drawText(text, x + 10f * d, y + (h - m.ascent - m.descent) / 2f, textPaint);
         }
 
         private void drawCursor(Canvas canvas, Bitmap b) {

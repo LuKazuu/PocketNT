@@ -222,6 +222,7 @@ abstract class PanelActivity extends Activity implements Link.Listener {
             panel.setThreeFingerMenu(savedThreeFingerMenu());
             panel.setFingerDraws(savedFingerDraws());
             panel.setTouches(savedTouches());
+            panel.setShowFps(savedFps());
             screenKeys.read();
             panel.post(this::onSize);
         }
@@ -433,6 +434,10 @@ abstract class PanelActivity extends Activity implements Link.Listener {
     /** Whether a picture of another shape than the screen is stretched over all of it. */
     protected boolean savedStretch() {
         return getSharedPreferences("app", MODE_PRIVATE).getBoolean("display_stretch", false);
+    }
+
+    protected boolean savedFps() {
+        return getSharedPreferences("app", MODE_PRIVATE).getBoolean("display_fps", false);
     }
 
     protected boolean savedSmoothZoom() {
@@ -686,6 +691,7 @@ abstract class PanelActivity extends Activity implements Link.Listener {
         panel.setThreeFingerMenu(savedThreeFingerMenu());
         panel.setFingerDraws(savedFingerDraws());
         panel.setTouches(savedTouches());
+        panel.setShowFps(savedFps());
         frame.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         addExternalBar(frame);
         shortcuts = new LinearLayout(this);
@@ -1463,6 +1469,12 @@ abstract class PanelActivity extends Activity implements Link.Listener {
     public void onFrame(Bitmap frame) {
         PanelView p = panel;
         if (p != null) p.show(frame);
+    }
+
+    @Override
+    public void onFps(int fps) {
+        PanelView p = panel;
+        if (p != null) p.setFps(fps);
     }
 
     @Override

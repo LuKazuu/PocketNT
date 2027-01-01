@@ -1458,6 +1458,8 @@ NTSYS(NtGdiDdDDIPresent) {
         return st::SUCCESS;
     };
     if (!w) return done();  // minimized: nobody sees it
+    display().presenter = w->hwnd;
+    display().presents.fetch_add(1, std::memory_order_relaxed);
     if (!whole) {
         const u64 hwnd = w->hwnd;
         put_on_screen(c, w);

@@ -720,6 +720,8 @@ struct Display {
         u64 hwnd = 0, at = 0;        // when, in now_ms()
         Rect rect{};
         } direct_flip;
+    std::atomic<u32> presents{0};   // frames a program presented, for the frames-per-second badge
+    std::atomic<u64> presenter{0};  // the window that presented the last of them
 };
 Display& display();
 // Draws the caret; r: the part of the frame being composed.

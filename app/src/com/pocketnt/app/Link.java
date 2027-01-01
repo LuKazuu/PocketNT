@@ -47,6 +47,8 @@ final class Link {
         default void onFrame(Bitmap frame, Rect changed) {
             onFrame(frame);
         }
+        /** How fast a program presents, in frames a second; 0 when none does. */
+        default void onFps(int fps) { }
 
         /** Where the caret is, and the window it is in; empty when there is none. */
         default void onCaret(Rect caret, Rect window) { }
@@ -393,6 +395,9 @@ final class Link {
                 }
                 break;
             }
+            case 'F':
+                listener.onFps(numbers(line)[0]);
+                break;
             case 'i': {
                 int[] v = numbers(line);
                 listener.onCaret(new Rect(v[0], v[1], v[0] + v[2], v[1] + v[3]),

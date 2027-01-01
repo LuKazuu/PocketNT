@@ -255,6 +255,8 @@ NTSTATUS present(const PresentWindow& pw) {
         const Rect to{0, 0, w->client().width(), w->client().height()};
         const Rect from{0, 0, static_cast<i32>(pw.width), static_cast<i32>(pw.height)};
         if (to.empty()) return st::SUCCESS;
+        display().presenter = pw.hwnd;
+        display().presents.fetch_add(1, std::memory_order_relaxed);
         auto b = std::make_shared<Bitmap>();
         b->width = from.right;
         b->height = from.bottom;
@@ -288,6 +290,8 @@ NTSTATUS direct_present(const DirectPresentWindow& pw) {
             f.at = now_ms();
             f.rect = w->view_w ? Rect{0, 0, w->view_w, w->view_h} : w->client();
             f.seq.fetch_add(1, std::memory_order_release);
+            display().presenter = pw.hwnd;
+            display().presents.fetch_add(1, std::memory_order_relaxed);
             display().ev.notify_all();
         }
     }

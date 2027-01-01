@@ -1115,6 +1115,10 @@ public final class MainActivity extends PanelActivity {
         touchesBox.setText(R.string.display_touches);
         touchesBox.setChecked(savedTouches());
         root.addView(touchesBox, tlp);
+        CheckBox fpsBox = new CheckBox(dlgCtx);
+        fpsBox.setText(R.string.display_fps);
+        fpsBox.setChecked(savedFps());
+        root.addView(fpsBox, tlp);
 
         CheckBox clearBox = new CheckBox(dlgCtx);
         clearBox.setText(R.string.display_clear);
@@ -1202,6 +1206,7 @@ public final class MainActivity extends PanelActivity {
                             .putBoolean(PREF_THREE_FINGER_MENU, threeFingerMenuBox.isChecked())
                             .putBoolean(PREF_FINGER_DRAWS, fingerDrawsBox.isChecked())
                             .putBoolean(PREF_TOUCHES, touchesBox.isChecked())
+                            .putBoolean("display_fps", fpsBox.isChecked())
                             .putInt("lies", ways.getCheckedRadioButtonId() - 1)
                             .putInt(profile + TYPING_HEIGHT, heightChoice[0])
                             .putBoolean("stay clear", clearBox.isChecked())
@@ -1217,6 +1222,7 @@ public final class MainActivity extends PanelActivity {
                     if (panel != null) panel.setFingerDraws(savedFingerDraws());
                     if (panel != null) panel.setTouches(savedTouches());
                     session.tellTouchScreen();
+                    if (panel != null) panel.setShowFps(savedFps());
                     if (panel != null) panel.setStretched(savedStretch());
                     session.external().syncSettings();
                     turn();

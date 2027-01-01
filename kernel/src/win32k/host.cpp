@@ -1581,6 +1581,9 @@ bool show_direct(std::vector<std::shared_ptr<Client>>& all, u32& last) {
     int shaking[4] = {};  // what it was told of the motors of game controllers
     int awake = -1;  // what the desktop's display was told of the screen
     u32 last_direct_seq = 0;
+    u32 fps_presents = 0;
+    u64 fps_at = 0, fps_presenter = 0;
+    int fps_sent = -1;
     bool direct_waits = false;
     SoundProcess sounds;
     CameraProcess cameras;
@@ -1642,7 +1645,7 @@ bool show_direct(std::vector<std::shared_ptr<Client>>& all, u32& last) {
                 }
                 look_at(*c, own[c.get()]);
                 if (!c->view) {
-                    if (c.get() != desk) outside = Outside{}, awake = -1;
+                    if (c.get() != desk) outside = Outside{}, awake = -1, fps_sent = -1;
                     desk = c.get();
                     drawn = &c->drawn;
                     seen_by_nobody = c->hidden;
@@ -1716,6 +1719,15 @@ bool show_direct(std::vector<std::shared_ptr<Client>>& all, u32& last) {
             if (shaking[i] == (strong | weak << 8)) continue;
             shaking[i] = strong | weak << 8;
             lines.push_back(numbers('j', {i, strong, weak}));
+        }
+        if (const u64 t = now_ms(); t - fps_at >= 500) {
+            const u32 presents = display().presents.load(std::memory_order_relaxed);
+            const u64 presenter = display().presenter.load(std::memory_order_relaxed);
+            int fps = 0;
+            if (fps_at && presenter == fps_presenter && presents != fps_presents)
+                fps = static_cast<int>((presents - fps_presents) * 1000 / (t - fps_at));
+            if (fps != fps_sent) lines.push_back(numbers('F', {fps})), fps_sent = fps;
+            fps_presents = presents, fps_at = t, fps_presenter = presenter;
         }
         for (auto& l : lines) say(l);
         if (display().said) {
