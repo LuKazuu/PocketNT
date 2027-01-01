@@ -150,6 +150,7 @@ void detach(u32 status);
 void keep_usage(Cell* process);
 void add_usage(HostUsage& to, const HostUsage& u);
 void reap_dead();
+bool someone_ends();  // a process was ended from outside and is not taken out of the session yet
 std::vector<std::pair<int, std::u16string>> running();  // every process, and its program
 // When the phone started. Worked out once: programs know a process by its id and the time it began, which must not differ
 // from one question to the next.

@@ -648,6 +648,13 @@ std::vector<std::pair<int, std::u16string>> running() {
     return out;
 }
 
+bool someone_ends() {
+    Guard g;
+    for (auto& s : state().slots)
+        if (s.host_pid > 0 && s.process && s.process->exit_status != st::PENDING) return true;
+    return false;
+}
+
 void reap_dead() {
     if (!session_has(SLOT_KE)) return;
     for (int i = 0; i < kMaxProcesses; ++i) {

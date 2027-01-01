@@ -127,8 +127,8 @@ service and back takes 0.7 to 1.7 ms on the Pixel.
 `NtAlpcQueryInformation` says came. So the count has to include every message, also the answers that a
 thread was waiting for, or a server frees a connection that another thread still works on.
 
-**Files that others have open.** Share modes, and the rules about deleting or replacing a file that
-is mapped or runs, hold between all processes. Each open file has locks on bytes far behind any
+**Files that others have open.** Share modes, and the rules about deleting, replacing or shortening a
+file that is mapped or runs, hold between all processes. Each open file has locks on bytes far behind any
 real end of the file, one for each kind of access it uses or denies. The host's kernel keeps them
 and drops them when a process dies, however it ends.
 
