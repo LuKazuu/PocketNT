@@ -298,6 +298,7 @@ public final class MainActivity extends PanelActivity {
         usbLine = barButton(R.string.bar_usb_optical, R.drawable.ic_menu_features, this::connectUsbOptical);
         addCaptureButton();
         if (Language.canChoose()) barButton(R.string.language_app, R.drawable.ic_menu_language, () -> Language.choose(this));
+        barButton(R.string.locale_programs, R.drawable.ic_menu_language, () -> ProgramLocale.choose(this));
         barButton(R.string.bar_clean, R.drawable.ic_menu_clean, () -> Cleanup.show(this));
         barButton(R.string.bar_log, R.drawable.ic_menu_log, this::showLog);
         barButton(R.string.bar_again, R.drawable.ic_menu_again, () -> showSetup(false, true));

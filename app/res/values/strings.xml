@@ -17,6 +17,9 @@
     <string name="language_name">English</string>
     <string name="language_app">App language</string>
     <string name="language_phone">As on the phone</string>
+    <string name="locale_programs">Program locale</string>
+    <string name="locale_windows">As in Windows (%1$s)</string>
+    <string name="locale_restart">Programs will run with this locale after Windows restarts. Save your work first.</string>
 
     <!-- Setup: the language -->
     <string name="language_title">Welcome to PocketNT</string>

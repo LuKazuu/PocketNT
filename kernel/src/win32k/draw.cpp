@@ -203,7 +203,7 @@ std::shared_ptr<FontInstance> dc_font(Dc& d, float scale) {
     i32 h = f->height;
     if (face == u"System" || face == u"MS Shell Dlg" || face.empty()) {
         if (face == u"System") h = dp(-12);
-        face = installed_language().ui_font;
+        face = effective_language().ui_font;  // the "System" font of the language programs run in
     }
     // The widths that a font has for a size are for text that is neither turned nor scaled, and not for CLEARTYPE_NATURAL_QUALITY.
     float turn[4], kx, ky;

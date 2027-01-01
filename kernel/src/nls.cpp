@@ -166,23 +166,36 @@ std::string cp_from_utf16(u32 cp, const std::u16string& text) {
     return out;
 }
 
+namespace {
+
+const Language kLanguages[] = {
+    {u"ar-SA", 0x401, 1256, 720, u"Segoe UI", "msyh.ttc", "ARA"}, {u"bg-BG", 0x402, 1251, 866, u"Segoe UI", "msyh.ttc", "BGR"},
+    {u"cs-CZ", 0x405, 1250, 852, u"Segoe UI", "msyh.ttc", "CSY"}, {u"da-DK", 0x406, 1252, 850, u"Segoe UI", "msyh.ttc", "DAN"},
+    {u"de-DE", 0x407, 1252, 850, u"Segoe UI", "msyh.ttc", "DEU"}, {u"el-GR", 0x408, 1253, 737, u"Segoe UI", "msyh.ttc", "ELL"},
+    {u"en-GB", 0x809, 1252, 850, u"Segoe UI", "msyh.ttc", "ENG"}, {u"es-ES", 0xC0A, 1252, 850, u"Segoe UI", "msyh.ttc", "ESN"},
+    {u"es-MX", 0x80A, 1252, 850}, {u"et-EE", 0x425, 1257, 775}, {u"fi-FI", 0x40B, 1252, 850, u"Segoe UI", "msyh.ttc", "FIN"},
+    {u"fr-CA", 0xC0C, 1252, 850}, {u"fr-FR", 0x40C, 1252, 850, u"Segoe UI", "msyh.ttc", "FRA"},
+    {u"he-IL", 0x40D, 1255, 862, u"Segoe UI", "msyh.ttc", "HEB"}, {u"hr-HR", 0x41A, 1250, 852, u"Segoe UI", "msyh.ttc", "HRV"},
+    {u"hu-HU", 0x40E, 1250, 852, u"Segoe UI", "msyh.ttc", "HUN"}, {u"it-IT", 0x410, 1252, 850, u"Segoe UI", "msyh.ttc", "ITA"},
+    {u"ja-JP", 0x411, 932, 932, u"Yu Gothic UI", "yugothm.ttc", "JPN"},
+    {u"ko-KR", 0x412, 949, 949, u"Malgun Gothic", "malgun.ttf", "KOR"}, {u"lt-LT", 0x427, 1257, 775},
+    {u"lv-LV", 0x426, 1257, 775}, {u"nb-NO", 0x414, 1252, 850, u"Segoe UI", "msyh.ttc", "NOR"},
+    {u"nl-NL", 0x413, 1252, 850, u"Segoe UI", "msyh.ttc", "NLD"}, {u"pl-PL", 0x415, 1250, 852, u"Segoe UI", "msyh.ttc", "PLK"},
+    {u"pt-BR", 0x416, 1252, 850, u"Segoe UI", "msyh.ttc", "PTB"}, {u"pt-PT", 0x816, 1252, 850},
+    {u"ro-RO", 0x418, 1250, 852}, {u"ru-RU", 0x419, 1251, 866, u"Segoe UI", "msyh.ttc", "RUS"},
+    {u"sk-SK", 0x41B, 1250, 852, u"Segoe UI", "msyh.ttc", "SKY"}, {u"sl-SI", 0x424, 1250, 852},
+    {u"sr-Latn-RS", 0x241A, 1250, 852}, {u"sv-SE", 0x41D, 1252, 850, u"Segoe UI", "msyh.ttc", "SVE"},
+    {u"th-TH", 0x41E, 874, 874, u"Leelawadee UI", "leelawui.ttf", "THA"},
+    {u"tr-TR", 0x41F, 1254, 857, u"Segoe UI", "msyh.ttc", "TRK"}, {u"uk-UA", 0x422, 1251, 866, u"Segoe UI", "msyh.ttc", "UKR"},
+    {u"zh-CN", 0x804, 936, 936, u"Microsoft YaHei UI", "msyh.ttc", "CHS"},
+    {u"zh-TW", 0x404, 950, 950, u"Microsoft JhengHei UI", "msjh.ttc", "CHT"},
+    {u"en-US", 0x409, 1252, 437, u"Segoe UI", "msyh.ttc", "ENU"}};
+
+const Language* g_override = nullptr;
+
+}  // namespace
+
 const Language& installed_language() {
-    static const Language kLanguages[] = {
-        {u"ar-SA", 0x401, 1256, 720}, {u"bg-BG", 0x402, 1251, 866}, {u"cs-CZ", 0x405, 1250, 852},
-        {u"da-DK", 0x406, 1252, 850}, {u"de-DE", 0x407, 1252, 850}, {u"el-GR", 0x408, 1253, 737},
-        {u"en-GB", 0x809, 1252, 850}, {u"es-ES", 0xC0A, 1252, 850}, {u"es-MX", 0x80A, 1252, 850},
-        {u"et-EE", 0x425, 1257, 775}, {u"fi-FI", 0x40B, 1252, 850}, {u"fr-CA", 0xC0C, 1252, 850},
-        {u"fr-FR", 0x40C, 1252, 850}, {u"he-IL", 0x40D, 1255, 862}, {u"hr-HR", 0x41A, 1250, 852},
-        {u"hu-HU", 0x40E, 1250, 852}, {u"it-IT", 0x410, 1252, 850},
-        {u"ja-JP", 0x411, 932, 932, u"Yu Gothic UI", "yugothm.ttc"},
-        {u"ko-KR", 0x412, 949, 949, u"Malgun Gothic", "malgun.ttf"}, {u"lt-LT", 0x427, 1257, 775},
-        {u"lv-LV", 0x426, 1257, 775}, {u"nb-NO", 0x414, 1252, 850}, {u"nl-NL", 0x413, 1252, 850},
-        {u"pl-PL", 0x415, 1250, 852}, {u"pt-BR", 0x416, 1252, 850}, {u"pt-PT", 0x816, 1252, 850},
-        {u"ro-RO", 0x418, 1250, 852}, {u"ru-RU", 0x419, 1251, 866}, {u"sk-SK", 0x41B, 1250, 852},
-        {u"sl-SI", 0x424, 1250, 852}, {u"sr-Latn-RS", 0x241A, 1250, 852}, {u"sv-SE", 0x41D, 1252, 850},
-        {u"th-TH", 0x41E, 874, 874, u"Leelawadee UI", "leelawui.ttf"}, {u"tr-TR", 0x41F, 1254, 857}, {u"uk-UA", 0x422, 1251, 866},
-        {u"zh-CN", 0x804, 936, 936, u"Microsoft YaHei UI"},
-        {u"zh-TW", 0x404, 950, 950, u"Microsoft JhengHei UI", "msjh.ttc"}, {u"en-US", 0x409, 1252, 437}};
     static const Language* const found = [] {
         for (auto& l : kLanguages) {
             ResolvedPath rp;
@@ -192,6 +205,28 @@ const Language& installed_language() {
         return &std::end(kLanguages)[-1];
     }();
     return *found;
+}
+
+const Language* language_named(const std::string& name) {
+    for (auto& l : kLanguages) {
+        const std::string have = narrow(l.name);
+        if (have.size() != name.size()) continue;
+        bool same = true;
+        for (size_t i = 0; i < have.size(); ++i)
+            same = same && (have[i] | 0x20) == (name[i] | 0x20);  // the names are plain ASCII
+        if (same) return &l;
+    }
+    return nullptr;
+}
+
+void set_locale_override(const Language* language) { g_override = language; }
+const Language* locale_override() { return g_override; }
+const Language& effective_language() { return g_override ? *g_override : installed_language(); }
+
+bool nls_table_present(u32 cp) {
+    ResolvedPath rp;
+    const std::u16string file = u"C:\\Windows\\System32\\C_" + widen(std::to_string(cp)) + u".NLS";
+    return nt_success(resolve_nt_path(file, rp)) && rp.exists;
 }
 
 }  // namespace pn

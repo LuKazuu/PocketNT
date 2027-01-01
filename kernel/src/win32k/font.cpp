@@ -920,10 +920,13 @@ std::shared_ptr<FontInstance> font_instance(const std::u16string& face, i32 heig
     in->strikeout = strikeout;
     in->fixed_pitch = f->fixed;
     in->charset = charset;
-    // Other scripts, East Asian above all, fall back to the font of the language, as Windows' font linking does.
+    // Other scripts, East Asian above all, fall back to the font of the language programs run in,
+    // as Windows' font linking does. That font may not be in an installation of another language;
+    // then the installed language's is better than none.
     const int page = g_config.acp == 932 ? 17 : g_config.acp == 949 ? 19 : g_config.acp == 950 ? 20 : 18;
     if (!(f->sig.csb[0] >> page & 1)) {
-        in->fallback = load(installed_language().fallback, 0);
+        in->fallback = load(effective_language().fallback, 0);
+        if (!in->fallback) in->fallback = load(installed_language().fallback, 0);
     }
     in->id = static_cast<u32>(g_instances.size()) + 1;
     g_instances[key] = in;

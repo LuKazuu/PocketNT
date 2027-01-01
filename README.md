@@ -66,7 +66,7 @@ in English, Chinese, Japanese, German and Arabic. We have no others to try it on
 | Frameworks | .NET 10 and .NET Framework 4.8, with WinForms and WPF; PowerShell 5 and 7; Electron; web pages in programs (WebView2); management consoles such as Services and Event Viewer |
 | Installers | Windows Installer packages (MSI), with their entries in Start and in the list of programs |
 | Command line | `cmd.exe` and many of the System32 console tools, in a console window or over adb |
-| System | A user account that logs on, services, `lsass`, local RPC and COM, the phone's time zone |
+| System | A user account that logs on, services, `lsass`, local RPC and COM, the phone's time zone; programs can be told another language than the installed one (`POCKETNT_LOCALE=ja-JP`), as a locale emulator does |
 | Network | Sockets, DNS, HTTPS and `ping` |
 | Graphics | Direct3D 9, Direct3D 11 and OpenGL 3.3 on the phone's GPU through Vulkan; Direct2D, DirectWrite and DirectComposition; Direct3D 12 on the processor |
 | Sound | Programs play and record through Android's audio |

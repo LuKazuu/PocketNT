@@ -35,7 +35,7 @@ A download that was interrupted goes on where it stopped. Windows is in `~/Libra
 - **Dragging.** Files that you drag from the Finder onto a window or the desktop of Windows are copied there, or opened, as that window does it. They stay where they are, too.
   Only those on drive `Z:` can be dragged, and not from Windows to the Mac.
 - **Sound.** Programs play through the Mac's speakers. The first one that records makes macOS ask whether PocketNT may use the microphone.
-- **GPU.** Direct3D 10 and 11 and OpenGL 3.3 draw with it, through Metal. `POCKETNT_GPU=0` in the environment of the app has the processor draw instead.
+- **GPU.** Direct3D 9, 10 and 11 and OpenGL 3.3 draw with it, through Metal. `POCKETNT_GPU=0` in the environment of the app has the processor draw instead.
 - **Size.** The desktop follows the window. ⌃⌘F is for full screen.
 - **Programs of the Mac's disk.** Open an `.exe`, `.msi`, `.bat` or `.cmd` with PocketNT in the Finder, or find it on drive `Z:`.
 - **Quit.** ⌘Q shuts Windows down. Programs with something unsaved ask first, and Windows goes on if you cancel. *Turn Off at Once* asks nobody.

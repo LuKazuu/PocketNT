@@ -9,6 +9,9 @@
     <string name="more">その他</string>
     <string name="language_name">日本語</string>
     <string name="language_app">アプリの言語</string>
+    <string name="locale_programs">プログラムのロケール</string>
+    <string name="locale_windows">Windows と同じ (%1$s)</string>
+    <string name="locale_restart">Windows の再起動後、プログラムはこのロケールで実行されます。先に作業を保存してください。</string>
     <string name="language_phone">スマートフォンの設定に合わせる</string>
     <string name="language_title">PocketNT へようこそ</string>
     <string name="language_about">Windows on Arm のプログラムをスマートフォンで実行できます。Windows の言語を選んでください。</string>

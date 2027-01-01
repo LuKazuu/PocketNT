@@ -46,7 +46,7 @@ downloads and installs Windows with Microsoft Edge.
 - **☰ in the taskbar** is the menu of PocketNT itself: full screen, help, the log, and shutting down. (On a phone it has the settings.)
 - **Clipboard.** Text goes both ways. Input methods work.
 - **Sound** goes through PipeWire, PulseAudio or ALSA, and programs can record.
-- **GPU.** Direct3D 10 and 11, OpenGL 3.3 and Vulkan draw with it. The driver is tried first; if it fails, the processor draws. `POCKETNT_GPU=0` in the
+- **GPU.** Direct3D 9, 10 and 11, OpenGL 3.3 and Vulkan draw with it. The driver is tried first; if it fails, the processor draws. `POCKETNT_GPU=0` in the
   environment has the processor draw anyway, and `POCKETNT_GPU=NAME` takes the GPU whose name has that in it, on a computer with two.
 - **Closing the window** shuts Windows down. Programs with something unsaved ask first.
 

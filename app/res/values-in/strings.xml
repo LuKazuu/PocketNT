@@ -9,6 +9,9 @@
     <string name="more">Lainnya</string>
     <string name="language_name">Bahasa Indonesia</string>
     <string name="language_app">Bahasa aplikasi</string>
+    <string name="locale_programs">Locale program</string>
+    <string name="locale_windows">Seperti di Windows (%1$s)</string>
+    <string name="locale_restart">Program akan berjalan dengan locale ini setelah Windows dimulai ulang. Simpan pekerjaanmu dulu.</string>
     <string name="language_phone">Sama seperti ponsel</string>
     <string name="language_title">Selamat datang di PocketNT</string>
     <string name="language_about">Jalankan program Windows untuk Arm di ponsel Anda. Windows ingin digunakan dalam bahasa apa?</string>

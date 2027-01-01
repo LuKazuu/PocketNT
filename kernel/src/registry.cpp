@@ -34,6 +34,7 @@
 #include "hostgpu.hpp"
 #include "hostinfo.hpp"
 #include "log.hpp"
+#include "nls.hpp"
 #include "oldcpu.hpp"
 #include "spawn.hpp"
 #include "../../shell/texts.hpp"
@@ -1372,9 +1373,85 @@ void reg_add_adapters() {
 
 static void load_hive(RegNode& n);
 
+// The values a program reads where the language it runs in is another than the installed one
+// (--locale, nls.hpp): what Windows itself would have there had it been installed in that
+// language. False when there is no override, or this is not one of those keys. The hive keeps
+// the installed language's values; these are only what is answered, in memory, so turning the
+// override off gives the real ones back. Writes to them are swallowed (reg_set_value).
+bool locale_values(const RegNode& n, std::vector<std::pair<const char16_t*, std::u16string>>& out) {
+    const Language* lang = locale_override();
+    if (!lang) return false;
+    if (!same_name(n.name, u"CodePage") && !same_name(n.name, u"Language") && !same_name(n.name, u"International"))
+        return false;
+    std::vector<std::u16string> parts = split(reg_path(n));
+    for (auto& part : parts) part = upcase(part);
+    auto hex = [](u32 v, int width) {
+        char b[16];
+        std::snprintf(b, sizeof b, "%0*x", width, v);
+        return widen(b);
+    };
+    if (parts.size() == 7 && parts[0] == u"REGISTRY" && parts[1] == u"MACHINE" && parts[2] == u"SYSTEM" &&
+        (parts[3].starts_with(u"CONTROLSET") || parts[3] == u"CURRENTCONTROLSET") && parts[4] == u"CONTROL" &&
+        parts[5] == u"NLS") {
+        if (parts[6] == u"CODEPAGE") {
+            // The code pages in effect, which --acp may have had the last word on. MACCP is the
+            // Macintosh one Windows names for the language; where that is not known here, the ANSI
+            // one stands in for it.
+            u32 maccp = g_config.acp;
+            switch (lang->lcid) {
+                case 0x411: maccp = 10001; break;  // Japanese
+                case 0x404: maccp = 10002; break;  // Traditional Chinese
+                case 0x412: maccp = 10003; break;  // Korean
+                case 0x401: maccp = 10004; break;  // Arabic
+                case 0x40D: maccp = 10005; break;  // Hebrew
+                case 0x408: maccp = 10006; break;  // Greek
+                case 0x402: case 0x419: case 0x422: maccp = 10007; break;  // Cyrillic
+                case 0x804: maccp = 10008; break;  // Simplified Chinese
+                case 0x41E: maccp = 10021; break;  // Thai
+                case 0x405: case 0x40E: case 0x415: case 0x41A: case 0x41B: maccp = 10029; break;  // Central Europe
+                case 0x41F: maccp = 10081; break;  // Turkish
+                default: if (lang->acp == 1252) maccp = 10000; break;  // Roman
+            }
+            out = {{u"ACP", widen(std::to_string(g_config.acp))},
+                   {u"OEMCP", widen(std::to_string(g_config.oemcp))},
+                   {u"MACCP", widen(std::to_string(maccp))}};
+            return true;
+        }
+        if (parts[6] == u"LANGUAGE") {
+            out = {{u"Default", hex(lang->lcid, 4)}, {u"InstallLanguage", hex(lang->lcid, 4)}};
+            return true;
+        }
+        return false;
+    }
+    if (parts.size() == 5 && parts[0] == u"REGISTRY" && parts[1] == u"USER" && parts[3] == u"CONTROL PANEL" &&
+        parts[4] == u"INTERNATIONAL") {
+        out = {{u"Locale", hex(lang->lcid, 8)}, {u"LocaleName", lang->name}};
+        if (lang->lang3) out.push_back({u"sLanguage", widen(lang->lang3)});
+        return true;
+    }
+    return false;
+}
+
 void reg_load(RegNode& n) {
     if (!n.loaded) load_hive(n);
     if (!n.later.empty()) apply_later(n);
+    // Answered last, over whatever the hive and the journal said, so that reading a value and
+    // listing them all agree. Only in memory: nothing of this is journaled.
+    std::vector<std::pair<const char16_t*, std::u16string>> values;
+    if (!locale_values(n, values)) return;
+    for (auto& [name, text] : values) {
+        RegValue* v = nullptr;
+        for (auto& have : n.values)
+            if (same_name(have.name, name)) v = &have;
+        if (!v) {
+            n.values.push_back({name, reg::REG_SZ, {}});
+            v = &n.values.back();
+        }
+        std::u16string z = text;
+        z.push_back(0);
+        v->type = reg::REG_SZ;
+        v->data.assign(reinterpret_cast<const u8*>(z.data()), reinterpret_cast<const u8*>(z.data() + z.size()));
+    }
 }
 
 // The time and the class of the key whose cell is at p.
@@ -2042,6 +2119,14 @@ NTSTATUS reg_set_value(RegNode& n, const std::u16string& name, u32 type, const u
     RegistryLock lk;
     reg_load(n);
     if (n.deleted) return reg::KEY_DELETED;
+    // A value the locale override answers (locale_values) is not written through: the hive keeps
+    // the installed language's, and the program is told it worked, as it is when it reads it back.
+    {
+        std::vector<std::pair<const char16_t*, std::u16string>> values;
+        if (locale_values(n, values))
+            for (auto& [have, text] : values)
+                if (same_name(have, name)) return st::SUCCESS;
+    }
     RegValue* v = const_cast<RegValue*>(reg_value(n, name));
     if (!v) {
         n.values.push_back({name, 0, {}});
@@ -2070,6 +2155,12 @@ NTSTATUS reg_delete_value(RegNode& n, const std::u16string& name) {
     RegistryLock lk;
     reg_load(n);
     if (n.deleted) return reg::KEY_DELETED;
+    {
+        std::vector<std::pair<const char16_t*, std::u16string>> values;
+        if (locale_values(n, values))
+            for (auto& [have, text] : values)
+                if (same_name(have, name)) return st::SUCCESS;  // as reg_set_value: answered, not the hive's
+    }
     for (auto it = n.values.begin(); it != n.values.end(); ++it) {
         if (same_name(it->name, name)) {
             journal(kDeleteValue, n, name, 0, nullptr, 0);

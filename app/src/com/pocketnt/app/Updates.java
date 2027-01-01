@@ -55,7 +55,8 @@ final class Updates {
     }
 
     private static boolean on(Context ctx) {
-        return prefs(ctx).getBoolean("look for updates", true);
+        // A build under another name is not the official one: its updates are not on GitHub.
+        return prefs(ctx).getBoolean("look for updates", "com.pocketnt.app".equals(ctx.getPackageName()));
     }
 
     /** A newer version that is known of, also one that the user did not want yet; null if there is none. */

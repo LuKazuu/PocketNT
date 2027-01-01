@@ -104,6 +104,10 @@ A repair of what 0.6.2 broke.
 - **The volume mixer** finds the speakers. By sinyuryuu, [#1313](https://github.com/everettjf/PocketNT/pull/1313).
 - **Mac**: pictures of more than 3 million pixels can be pasted into Windows programs. By sinyuryuu, [#1294](https://github.com/everettjf/PocketNT/pull/1294).
 
+## AeraNT fork, based on 0.6.6
+
+- **Program locale**: programs can run as if Windows were in another language, such as Japanese for a game that needs it, chosen in the menu. The installed Windows keeps its own language, and choosing it again leaves everything as it was.
+
 ## 0.6.2
 
 **Programs that closed by themselves, or did not start**

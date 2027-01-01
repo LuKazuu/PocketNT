@@ -6,6 +6,7 @@
 # programs of our own, the shell, the graphics driver and the audio library, are
 # assets: the app puts them into its root, so an update brings them along. They need zig.
 # POCKETNT_APP_ID=com.pocketnt.app.test makes an app that can be installed beside the usual one.
+# POCKETNT_APP_NAME="PocketNT Test" gives that app a name of its own on the home screen.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
@@ -32,13 +33,18 @@ mkdir -p "$OUT/res" "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/arm64-v8a" "$OUT/apk
 
 ID="${POCKETNT_APP_ID:-com.pocketnt.app}"
 RES="$ROOT/app/res"
-if [ "$ID" != "com.pocketnt.app" ]; then
+if [[ -n "${POCKETNT_APP_NAME:-}" ]]; then  # a name of its own, so the two apps can be told apart
+  cp -r "$RES" "$OUT/res-src"
+  sed -i.bak -E "s|(<string name=\"app_name\"[^>]*>)[^<]*|\1$POCKETNT_APP_NAME|" "$OUT/res-src/values/strings.xml"
+  rm -f "$OUT/res-src/values/strings.xml.bak"
+  RES="$OUT/res-src"
+elif [ "$ID" != "com.pocketnt.app" ]; then
   # A build beside the usual one says so in its name.
   cp -r "$ROOT/app/res" "$OUT/resrc"
   sed -E "s/(<string name=\"app_name\"[^>]*>)[^<]*/\1PocketNT dev/" "$RES/values/strings.xml" > "$OUT/resrc/values/strings.xml"  # -i differs on a Mac
   RES="$OUT/resrc"
 fi
-sed -E "s/com\.pocketnt\.app\.(files|documents)\"/$ID.\1\"/" "$ROOT/app/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
+sed -E "s/com\.pocketnt\.app\.(files|documents|apps)\"/$ID.\1\"/" "$ROOT/app/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
 "$BT/aapt2" compile --dir "$RES" -o "$OUT/res/compiled.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" \
   --manifest "$OUT/AndroidManifest.xml" --rename-manifest-package "$ID" --java "$OUT/gen" \

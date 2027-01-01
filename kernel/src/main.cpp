@@ -39,6 +39,8 @@ static void usage() {
                  "  --usb-drive E=SOCKET   mount a physical USB optical drive via Android bridge\n"
                  "  --cwd PATH     current directory (default C:\\Users\\user)\n"
                  "  --acp N        ANSI code page (default: detected)\n"
+                 "  --locale NAME  language programs run in, as in ja-JP (default: the installed one);\n"
+                 "                 Windows itself, its menus and keyboard, stays in the installed language\n"
                  "  --log FILE     write the kernel log to FILE\n"
                  "  --console      present the terminal as a Windows console (default on a terminal)\n"
                  "  --no-console   plain std handles even on a terminal\n"
@@ -56,6 +58,7 @@ static void usage() {
                  "  POCKETNT_INPUT        a FIFO or growing file of input lines (see win32k/input.cpp)\n"
                  "  POCKETNT_SESSION      set for programs that join a running session\n"
                  "  POCKETNT_GPU          0: no GPU adapter, Direct3D is drawn by WARP\n"
+                 "  POCKETNT_LOCALE       as --locale\n"
                  "docs/development.md has the ones for debugging.\n");
     std::exit(2);
 }
@@ -70,6 +73,7 @@ int main(int argc, char** argv) {
     std::string root;
     int i = 1;
     u32 acp = 0;
+    std::string locale;
     int console = -1;  // -1: when a std handle is a terminal
     bool child = false, as_system = false;
     std::string session_socket, iso, usb_drive_socket;
@@ -80,7 +84,7 @@ int main(int argc, char** argv) {
             child = true;
             continue;
         }
-        if ((a == "--root" || a == "--drive" || a == "--card" || a == "--usb-drive" || a == "--acp" || a == "--log") && i + 1 < argc) {
+        if ((a == "--root" || a == "--drive" || a == "--card" || a == "--usb-drive" || a == "--acp" || a == "--locale" || a == "--log") && i + 1 < argc) {
             kernel_args.push_back(a);
             kernel_args.push_back(argv[i + 1]);
         } else if (a == "--console" || a == "--no-console" || a == "-v" || a == "-vv" || a == "-vvv") {
@@ -99,6 +103,7 @@ int main(int argc, char** argv) {
         } else if (a == "--cwd" && i + 1 < argc) g_config.cwd = widen(argv[++i]);
         else if (a == "--session" && i + 1 < argc) session_socket = argv[++i];
         else if (a == "--acp" && i + 1 < argc) acp = std::strtoul(argv[++i], nullptr, 10);
+        else if (a == "--locale" && i + 1 < argc) locale = argv[++i];
         else if (a == "--log" && i + 1 < argc) log_open(argv[++i]);
         else if (a == "--system") as_system = true;
         else if (a == "--console") console = 1;
@@ -167,7 +172,29 @@ int main(int argc, char** argv) {
     if (!child) setenv("POCKETNT_GPU_CACHE", (root + ".pipelines").c_str(), 0);
     // First: what serves a desktop reads the keyboard's layout from Windows' files, and text that ANSI programs copy in its code page.
     fs_init(root);
-    const Language& language = installed_language();
+    // The language programs run in: the installed one, unless --locale or POCKETNT_LOCALE names
+    // another, as a locale emulator would tell them. Before the session and the console, which
+    // are started with it too; the menus and the keyboard stay in the installed language.
+    if (locale.empty())
+        if (const char* env = std::getenv("POCKETNT_LOCALE")) locale = env;
+    if (!locale.empty()) {
+        const Language* want = language_named(locale);
+        if (!want) {
+            PN_INFO("[locale] no language %s in the table; programs run in %s", locale.c_str(),
+                    narrow(installed_language().name).c_str());
+        } else if (want != &installed_language() && !acp &&
+                   (!nls_table_present(want->acp) || !nls_table_present(want->oemcp))) {
+            // Without its code page table a program cannot start at all (boot.cpp); the installed
+            // language is better than none.
+            PN_INFO("[locale] System32 has no code page table for %s; programs run in %s", locale.c_str(),
+                    narrow(installed_language().name).c_str());
+        } else if (want != &installed_language()) {
+            set_locale_override(want);
+            PN_INFO("[locale] programs run in %s; Windows stays in %s", narrow(want->name).c_str(),
+                    narrow(installed_language().name).c_str());
+        }
+    }
+    const Language& language = effective_language();
     g_config.lcid = language.lcid;
     g_config.acp = acp ? acp : language.acp;
     g_config.oemcp = acp ? acp : language.oemcp;
