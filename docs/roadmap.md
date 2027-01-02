@@ -416,12 +416,30 @@ Found while 0.6.5 was made:
 - Once in some 60 starts on a Pixel 6, Task Manager showed no window in `scripts/test_app.sh`. It could not be repeated, and there is no log of it.
 - Edge lags as it is dragged by its title bar with File Explorer beside it ([#1498](https://github.com/everettjf/PocketNT/issues/1498)).
 - GTA San Andreas: a white menu on an Adreno 610 with a driver of the user's ([#1496](https://github.com/everettjf/PocketNT/issues/1496)). M7P files with Japanese names in a YAMAHA tool ([#1521](https://github.com/everettjf/PocketNT/issues/1521)), to be tried with 0.6.5 first.
-- The app stood still for one user as they chose *Report a problem* in 0.6.5. Asked for details; if it can be repeated, it comes first.
-- NetEase Cloud Music (x64) ends after ten seconds in `dwmapi.dll`, and a service of Tencent Video gets a DLL for another processor (both in the log of [#1465](https://github.com/everettjf/PocketNT/issues/1465)). WPS ended once with a damaged heap ([#1161](https://github.com/everettjf/PocketNT/issues/1161)).
+- The app stood still as users chose *Report a problem* in 0.6.5. One cause is repaired: a program that looks at memory byte by byte, such as Fraps ([#1640](https://github.com/everettjf/PocketNT/issues/1640)), filled the log without a limit. Why Fraps shows no window is not known yet.
+- NetEase Cloud Music (x64) ended after ten seconds in `dwmapi.dll`, as did QQ Music: repaired. A service of Tencent Video gets a DLL for another processor (both in the log of [#1465](https://github.com/everettjf/PocketNT/issues/1465)). WPS ended once with a damaged heap ([#1161](https://github.com/everettjf/PocketNT/issues/1161)).
 - Custom PanVK drivers fail the check that memory is shared, on a Mali with `mali_kbase` ([#1507](https://github.com/everettjf/PocketNT/issues/1507)).
 - The Network List Manager says that the phone is on the internet, and keeps the name "Identifying..." for its network. It also lists the loopback interface, which Windows does not.
 - GDI draws with the scale of a world transform and the extents of a map mode only for text, so some metafiles are not drawn right ([#1436](https://github.com/everettjf/PocketNT/issues/1436), [#1437](https://github.com/everettjf/PocketNT/issues/1437)).
 - With a Chinese Windows, UltraISO shows its texts in the wrong characters ([#1453](https://github.com/everettjf/PocketNT/issues/1453)).
+- TongdaXin with a Chinese Windows drew its texts in the wrong characters ([#1588](https://github.com/everettjf/PocketNT/issues/1588), [#1599](https://github.com/everettjf/PocketNT/issues/1599)): Western fonts are read in the system's code page now. To be seen in the program itself, whose
+  installer also leaves no shortcut on the desktop.
+- Sound and video codecs of Windows were not listed, as `win.ini` and `system.ini` were not led to the registry: Feeding Frenzy had no music. Repaired, to be heard in the game.
+- Programs that record the screen in the older way, DXGI desktop duplication, got nothing. Repaired, and tried with OBS Studio. What a window gives to the display directly, such as a game, was also missing in recordings.
+- What a mapped file may be used for is decided when it is mapped, as on Windows, but not yet when a part of it is brought to the memory: a program that asks for more than it may gets it, or another error than on Windows. This is at the core, and comes by itself.
+- A gamepad that was switched on while Chrome or a game made with Unity was running was never seen: repaired.
+- A window could stay at the pointer after its drag had ended, mostly Edge ([#1633](https://github.com/everettjf/PocketNT/issues/1633)): repaired.
+- Baro ended as it asked its socket of IPv4 for an option of IPv6 ([#1630](https://github.com/everettjf/PocketNT/issues/1630)): repaired, to be seen in the game.
+- Full brightness was shown as 40 percent on a Redmi K20 Pro ([#1634](https://github.com/everettjf/PocketNT/issues/1634)): repaired, to be seen on such a phone.
+- *Network Connections* in the Control Panel is empty ([#1629](https://github.com/everettjf/PocketNT/issues/1629)).
+- Task Manager's *Performance* page shows no disk ([#1641](https://github.com/everettjf/PocketNT/issues/1641)).
+- A write of no bytes could fail ([#1595](https://github.com/everettjf/PocketNT/issues/1595)): repaired; whether VS Code's Settings Sync works with it is not known yet.
+- QQ's video calls stay black on both sides, though the camera runs and gives pictures ([#980](https://github.com/everettjf/PocketNT/issues/980)).
+- *Open with > Always* keeps the picture that a type of file had, also where it had none, so documents of WPS look like unknown files ([#1599](https://github.com/everettjf/PocketNT/issues/1599)).
+- Firefox's hardware decoding exchanges red and blue in the whole window on an Adreno 810, and the video stays black ([#1597](https://github.com/everettjf/PocketNT/issues/1597)). A likely cause of the colors is repaired: a
+  frame that was read back later than a second. The log also has the composition holding the lock of all windows for seconds, and a Vulkan process that does not answer. Some 3D objects of a Steam game are drawn wrong ([#1572](https://github.com/everettjf/PocketNT/issues/1572)).
+- A program that asks for the list of printers where there are none gets an error instead of an empty list ([#1583](https://github.com/everettjf/PocketNT/issues/1583)).
+- Arke, a file manager, was said to work no more. It opens on both phones with 0.6.5 and with what comes, and is in the comparison of versions now; the phone and a log of whoever saw it are missing.
 - Firefox for x64 on Linux: its child processes use up their stack ([#1449](https://github.com/everettjf/PocketNT/issues/1449)).
 - The first encrypted connection fails in about one of five cases when it is made within the first seconds of Windows: the service that keeps keys (KeyIso) has not started yet.
   Programs that start with Windows may say that they are offline. On Windows the one who asks waits for the service.
@@ -436,6 +454,10 @@ Found while 0.6.5 was made:
   to each other (`nesting`), what a busy thread is told of a change of settings (`messages`), pictures of 32 bits (`pictures`), and the length of a combo box's chosen item (`ansilengths`).
 - **`start /machine amd64`** does nothing for .NET programs for any processor: they run as ARM64 programs and cannot load their x64 libraries, as RTCV with SlimDX ([#1046](https://github.com/everettjf/PocketNT/issues/1046)). `boot()` looks at
   the wanted processor only for programs that are for ARM64. Early in the version, with a test that is compared with a real Windows, for x86, too.
+- **.NET programs for any processor** run as x64 programs on Windows for ARM64, unless their manifest names ARM64. Here they run as ARM64 ones, which is faster, but cannot load x64 libraries
+  ([#1046](https://github.com/everettjf/PocketNT/issues/1046)). A change of its own, measured for speed and tried with the set of programs.
+- Three games that are white in full screen on an Adreno 825 ([#1610](https://github.com/everettjf/PocketNT/issues/1610)): shaders of Resident Evil Village that name a resource they did not declare, a handler for exceptions in DmC that is not
+  reached, and Gears of War after it changes the resolution. Raft draws its 3D objects plain white on an Adreno 830 ([#1603](https://github.com/everettjf/PocketNT/issues/1603)).
 - Films in MPEG-1 of older games and visual novels: [#1476](https://github.com/everettjf/PocketNT/pull/1476), after it has shown that it decodes.
 - An installer says that its own file is damaged, though its hash is right ([#1362](https://github.com/everettjf/PocketNT/issues/1362)); Eurofly, from its maker's site, ends at *Training* ([#1370](https://github.com/everettjf/PocketNT/issues/1370)).
 - KuGou Music 20 starts all its processes and then does not answer ([#1465](https://github.com/everettjf/PocketNT/issues/1465)); Huorong's store and Winhance stay white ([#1301](https://github.com/everettjf/PocketNT/issues/1301)).
@@ -479,7 +501,7 @@ One program after the other, those first that several people reported, ARM64 ver
 - **Tools of developers**: Go ([#880](https://github.com/everettjf/PocketNT/issues/880)), Android Studio ([#958](https://github.com/everettjf/PocketNT/issues/958), [#1372](https://github.com/everettjf/PocketNT/issues/1372)), Java ([#427](https://github.com/everettjf/PocketNT/issues/427)).
 - **Chromium, Kodi** and others that end ([#1364](https://github.com/everettjf/PocketNT/issues/1364), [#1367](https://github.com/everettjf/PocketNT/issues/1367), [#1370](https://github.com/everettjf/PocketNT/issues/1370)).
 - **Programs with OpenVINO inside**, such as Topaz Video AI ([#1413](https://github.com/everettjf/PocketNT/issues/1413)).
-- **Edge's** sign-in and updates ([#681](https://github.com/everettjf/PocketNT/issues/681), [#992](https://github.com/everettjf/PocketNT/issues/992)), and the uninstaller of Office 2007 ([#1206](https://github.com/everettjf/PocketNT/issues/1206)).
+- **Edge's** sign-in and updates ([#1609](https://github.com/everettjf/PocketNT/issues/1609), [#681](https://github.com/everettjf/PocketNT/issues/681), [#992](https://github.com/everettjf/PocketNT/issues/992)), and the uninstaller of Office 2007 ([#1206](https://github.com/everettjf/PocketNT/issues/1206)).
 - Vocaloid 4 stands still at its first picture ([#1529](https://github.com/everettjf/PocketNT/issues/1529)).
 - **Slow tablets**: less memory and work for the desktop ([#409](https://github.com/everettjf/PocketNT/issues/409), [#1065](https://github.com/everettjf/PocketNT/issues/1065), [#1207](https://github.com/everettjf/PocketNT/issues/1207)).
 
@@ -562,6 +584,8 @@ Goal: enough programs, well enough tested, to rely on.
   They would also bring Windows' own Start menu and taskbar, which are XAML programs in such packages; until then
   PocketNT has its own. XAML talks to the compositor in an undocumented protocol, and the packages need
   identity, a state repository and activation, so this is a project of its own.
+
+- **HarmonyOS** as a further host ([#1600](https://github.com/everettjf/PocketNT/pull/1600)): not decided. It is one pull request of 45,000 lines, with a driver for Direct3D 12 in it.
 
 ## Known limits
 

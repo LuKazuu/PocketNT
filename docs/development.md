@@ -183,7 +183,7 @@ Environment variables for debugging:
 | `POCKETNT_GPU_CRASH=N` | for tests: the GPU process crashes while it makes the n-th pipeline, as some drivers do; the next one leaves that pipeline out |
 | `POCKETNT_GPU_SPIRV=DIR` | the SPIR-V of every shader is written there, for `spirv-dis` and `spirv-val` of the NDK |
 | `POCKETNT_GPU_STEPS=DIR` | each thing that is drawn or computed is waited for, and the shaders of the last one are written there: for finding what stops a GPU. Very slow |
-| `POCKETNT_FAILED_SPIRV=DIR` | the shaders of a pipeline that the GPU's driver refused are kept there, as they were and in other words |
+| `POCKETNT_FAILED_SPIRV=DIR` | the shaders of a pipeline that the GPU's driver refused are kept there, and for Vulkan those of the last pipeline that each thread has begun |
 | `POCKETNT_VK_DIAG=1` | `pntvk` logs what it found and the calls that fail |
 | `POCKETNT_VK_LACKS=VK_EXT_a,VK_EXT_b` | Vulkan programs get a GPU without these extensions |
 | `POCKETNT_GL_FAILED=DIR` | OpenGL shaders that were not understood are written there |
@@ -308,6 +308,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `newkey` | The security of a new registry key: what it is made with, or what its parent has for the keys below it; labels; what a change does |
 | `fontcode` | Glyphs whose parts the instructions of their font put in place, with a font that the test makes: each kind of instruction, and programs with faults |
 | `slantedletters` | How far letters are slanted in a font without italic ones, and a contour that has control points of curves only, with a font that the test makes |
+| `glyphoutline` | What GetGlyphOutline says: how large a glyph is, where it starts, its pictures and contours, also through a matrix and of a font that is turned, slanted or made bold, with a font that the test makes |
 | `addresses` | Code runs at every address below 4 GB that a program can have it at, in 32-bit programs too |
 | `resources` | Files opened only for their resources, also those for another processor, in 32-bit programs too |
 | `fontremoval` | Font files that a program adds and takes back: those of Windows stay, others go when they were taken back as often as they were added |
@@ -331,6 +332,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `doublebyte` | Characters of two bytes (Chinese, Japanese, Korean) in ANSI programs: `SM_DBCSENABLED`, `CharNextA`, `WM_CHAR`, and typing in a program as of Delphi |
 | `messages` | Messages between threads and processes, timeouts, programs that hang; work for a `DispatcherQueue` |
 | `carried` | The structures that messages carry, to windows, hooks and back to the sender, in 32-bit programs as well; `GetComboBoxInfo` |
+| `helpkey` | F1 is also `WM_KEYF1`, and that is `WM_HELP` for the window and those around it, with their help numbers |
 | `messagepos` | Where the pointer was at a message, also at those of timers and for painting: `GetMessagePos`, by which tips find their place |
 | `ansidialogs` | Dialogs and MDI clients of ANSI programs are ANSI windows, and programs of both kinds get a procedure for them that can be called |
 | `winhooks` | Window hooks, also for a thread of another process, and the hook of the message loop |

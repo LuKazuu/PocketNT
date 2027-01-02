@@ -1080,6 +1080,13 @@ static void activate_shown(Call& c, Window* w) {
 
 constexpr i32 kMinimizedWidth = 160, kMinimizedHeight = 28;  // at 96 DPI
 
+// The taskbar learns which program hid it: another one is in its place for as long as that runs, and it may take a while to have a window.
+static void note_hider(Window* w) {
+    u16 atom = 0;
+    if (!w || !w->visible() || !w->cls || str(w->cls->name) != u"Shell_TrayWnd" || w->pid == static_cast<u32>(process().pid)) return;
+    if (nt_success(atom_add(global_atoms(), u"PocketNT.HiddenBy", atom))) w->props[atom] = static_cast<u32>(process().pid);
+}
+
 bool set_window_pos(Call& c, Window* w, u64 hafter, i32 x, i32 y, i32 cx, i32 cy, u32 flags) {
     if (!w || w == state().desktop || w->dead) return false;
     if ((flags & SWP_ASYNCWINDOWPOS) && leave_to_thread(c, w, Sent::Place, flags, hafter, Rect{x, y, x + cx, y + cy})) return true;
@@ -1144,7 +1151,7 @@ bool set_window_pos(Call& c, Window* w, u64 hafter, i32 x, i32 y, i32 cx, i32 cy
     }
     bool shown = w->visible();
     if (flags & 0x40 /*SWP_SHOWWINDOW*/) w->style() |= WS_VISIBLE;
-    if (flags & 0x80 /*SWP_HIDEWINDOW*/) w->style() &= ~WS_VISIBLE;
+    if (flags & 0x80 /*SWP_HIDEWINDOW*/) note_hider(w), w->style() &= ~WS_VISIBLE;
     if (shown != w->visible()) shell_event(shown ? kShellDestroyed : kShellCreated, w);
     Rect nr = from_parent(w, Rect{x, y, x + cx, y + cy});
     bool moved = nr.left != before.left || nr.top != before.top;
@@ -1201,6 +1208,8 @@ bool set_window_pos(Call& c, Window* w, u64 hafter, i32 x, i32 y, i32 cx, i32 cy
     if (moved || sized || frame || reordered || (flags & 0xC0 /*SWP_SHOWWINDOW, SWP_HIDEWINDOW*/))
         send_struct(c, w, 0x47 /*WM_WINDOWPOSCHANGED*/, 0, wp);
     if (w->dead) return false;
+    if (was_visible != now_visible) window_event(now_visible ? EVENT_SHOW : EVENT_HIDE, h);
+    if (now_visible && (moved || sized || client_sized || client_moved)) window_event(EVENT_LOCATION, h);
     if (top && was_visible && !now_visible && queue_of(w->tid).active == h) activate_next(&c, w);
     return !w->dead;
 }
@@ -1364,6 +1373,7 @@ bool show_window(Call& c, Window* w, u32 cmd) {
 }
 
 void show_window_async(Call& c, Window* w, u32 cmd) {
+    if (cmd == 0) note_hider(w);
     if (!leave_to_thread(c, w, Sent::Show, cmd)) show_window(c, w, cmd);
 }
 
