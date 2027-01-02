@@ -238,7 +238,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `devices`, `devquery` | The list of devices as Device Manager reads it, Uninstall and the scan; the same list and the classes by query, as `pnputil` asks |
 | `cards` | The drive of a card is in the list while its folder is there, and keeps its files and its label |
 | `sharing` | Share modes, and files that are mapped, run or deleted while open |
-| `shorter` | A file overwritten with a shorter text keeps nothing of the old one; a file that is mapped is not cut |
+| `shorter` | A file overwritten with a shorter text keeps nothing of the old one; a file that is mapped is not cut, whichever way it is tried, until its program has ended |
 | `profile` | `LoadUserProfile` keeps the person's own profile |
 | `appendwriters` | Several threads and processes that append to one file lose nothing; what a handle with only the right to append may do, and the offset -1 |
 | `answers` | what programs are told about sockets, jobs, processes, memory and window classes, and the counters Task Manager reads; services that share processes |
