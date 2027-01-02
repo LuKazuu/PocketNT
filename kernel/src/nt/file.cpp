@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <set>
 #include <map>
 #include <mutex>
@@ -119,11 +120,27 @@ static std::string base_name(const std::string& p) {
 constexpr char kAttributes[] = "user.nt.attributes";
 constexpr u32 kKeptAttributes = 0x1 | 0x2 | 0x4 | 0x20 | 0x100 | 0x2000;  // read-only, hidden, system, archive, temporary, not indexed
 
+// The file systems that keep none. The folders of a Mac are in there: each question goes to the Mac and back, and takes as long as the one
+// for everything else that a listing says of a file.
+static std::atomic<dev_t> g_without[8];
+
+static bool kept_attributes(const struct stat& sb, const std::string& path, u32& a) {
+    const bool known = !S_ISLNK(sb.st_mode) && sb.st_dev;  // of a link this is the file system that it is in, not that of the file
+    if (known)
+        for (const auto& w : g_without)
+            if (w.load(std::memory_order_relaxed) == sb.st_dev) return false;
+    if (getxattr(path.c_str(), kAttributes, &a, sizeof a) == sizeof a) return true;
+    if (known && errno == EOPNOTSUPP)
+        for (auto& w : g_without)
+            if (dev_t none = 0; w.compare_exchange_strong(none, sb.st_dev) || none == sb.st_dev) break;
+    return false;
+}
+
 static u32 attributes_of(const struct stat& sb, const std::string& path) {
     if (Link link; S_ISLNK(sb.st_mode) && read_link(path, link)) return FILE_ATTRIBUTE_REPARSE_POINT | (link.directory ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_ARCHIVE);
     const u32 type = S_ISDIR(sb.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : 0;
     u32 a = 0;
-    if (getxattr(path.c_str(), kAttributes, &a, sizeof a) == sizeof a) a |= type;
+    if (kept_attributes(sb, path, a)) a |= type;
     else {
         a = type ? type : FILE_ATTRIBUTE_ARCHIVE;
         std::string name = base_name(path);
