@@ -924,6 +924,8 @@ void mouse_came(i32 x, i32 y, u32 buttons, const i32* moved, const Injected* by 
 }
 
 void wheel_came(i32 delta, bool sideways, const Injected* by = nullptr) {
+    if (by) g_extra = by->extra;
+    struct Said { ~Said() { g_extra = 0; } } said;
     LlMouse m;
     m.msg = sideways ? 0x20E : 0x20A;
     m.data = (u32(delta) & 0xFFFF) << 16;
@@ -956,7 +958,6 @@ void mouse_by_touch(i32 x, i32 y, u32 buttons) {
 void wheel_by_touch(i32 delta, bool sideways) {
     g_extra = kByTouch;
     wheel_came(delta, sideways);
-    g_extra = 0;
 }
 
 void deliver_legacy_key(const LlKey& k) {

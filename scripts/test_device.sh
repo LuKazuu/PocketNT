@@ -81,6 +81,7 @@ if command -v zig >/dev/null; then
     [ -n "${X86:-}" ] || guest dispmgr -luser32
     [ -n "${X86:-}" ] || guest manufacturing
     guest limits
+    guest datawritten
     guest sixteen -ld3d11 -ldxgi -luser32 -lgdi32
     [ -n "${X86:-}" ] || guest dxgpriority -lgdi32  # native 64-bit D3DKMT layouts
     [ -n "${X86:-}" ] || guest atomics
