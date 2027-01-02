@@ -11,6 +11,7 @@
 #include <dwrite.h>
 #include <dxgi1_3.h>
 #include <stdio.h>
+#include <string.h>
 
 #define CK(x) \
     do { \
@@ -379,8 +380,10 @@ static int compositor(const char* mode = nullptr) {
         call(b, 11, hollow);                         // IsCenterHollow
         return b;
     };
-    place(sprite(nine(picture(drawn, 1), 0), all), 10, 80);
-    place(sprite(nine(colour({255, 0, 0, 255}), 1), all), 150, 80);
+    void* const tiles = nine(picture(drawn, 1), 0);
+    void* const rim = nine(colour({255, 0, 0, 255}), 1);
+    place(sprite(tiles, all), 10, 80);
+    place(sprite(rim, all), 150, 80);
     void* const clipped = place(sprite(colour({255, 0, 0, 0}), all), 80, 80);
     void *inset, *exact;
     CK(call(c1, 16, 20.f, 10.f, 5.f, 10.f, &inset));  // CreateInsetClip
@@ -512,6 +515,21 @@ static int compositor(const char* mode = nullptr) {
     row("a border", 150, 80);
     row("clipped", 80, 80);
     printf("  a quarter: %06lx %06lx\n", pixel(158, 180), pixel(162, 180));
+
+    // Source keeps its 10/5/10/5 pixel cuts. A 60x60 sprite now shows a 20/10/5/2.5 border.
+    CK(call(tiles, 29, 2.f, 2.f, .5f, .5f));  // SetInsetScales(left, top, right, bottom)
+    CK(call(rim, 29, 2.f, 2.f, .5f, .5f));
+    commit();
+    const bool textured = pixel(25, 100) == RGB(255, 0, 0) && pixel(63, 100) == RGB(0, 255, 0);
+    const auto blue = RGB(0, 0, 255);
+    const bool border = pixel(165, 100) == blue && pixel(203, 100) != blue && pixel(175, 87) == blue && pixel(175, 136) != blue;
+    printf("  scaled nine-grid: %s texture, %s border\n", textured ? "expected" : "wrong", border ? "expected" : "wrong");
+
+    if (only("--nine-grid")) {
+        ReleaseDC(0, screen);
+        DestroyWindow(h);
+        return textured && border ? 0 : 1;
+    }
 
     // A view of 60x60 onto a large surface that has something in three places, in more than one texture. A tracker moves and scales it,
     // up and down by another one that is bound to it.

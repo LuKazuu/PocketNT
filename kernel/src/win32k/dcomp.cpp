@@ -87,7 +87,7 @@ namespace brush { enum : u32 { Surface = 0, Part = 1, AlignX = 3, AlignY = 4, St
 enum : i64 { kNone, kFill, kUniform, kUniformToFill };
 constexpr i64 kInvert = 1;  // a visual's mode
 namespace colour { enum : u32 { Rgba = 0 }; }
-namespace nine { enum : u32 { Bottom = 0, Hollow = 2, Left = 3, Right = 5, Source = 7, Top = 8 }; }
+namespace nine { enum : u32 { Bottom = 0, BottomScale = 1, Hollow = 2, Left = 3, LeftScale = 4, Right = 5, RightScale = 6, Source = 7, Top = 8, TopScale = 9 }; }
 // A drawn surface (type 116 of 26H2): its textures, and where in a section the geometry is.
 namespace drawn { enum : u32 { Textures = 0, Section = 2, Offset = 3, Size = 4 }; }
 // A formula gives a property of another resource its value, or a part of it ("Offset.X"), from the time it runs until it stops.
@@ -908,7 +908,9 @@ void paint(Canvas& cv, const Resource& b, float w, float h, const Matrix& m, con
     if (cut) {  // corners as they are, edges stretched along the sides, the middle both ways
         const float l = cv.of(b, nine::Left), t = cv.of(b, nine::Top), r = cv.of(b, nine::Right), d = cv.of(b, nine::Bottom);
         const float fx[4]{part.l, part.l + l, part.r - r, part.r}, fy[4]{part.t, part.t + t, part.b - d, part.b};
-        const float x[4]{0, l, w - r, w}, y[4]{0, t, h - d, h};
+        // Insets cut the source in its own pixels. Their four scales only change the widths drawn on the sprite.
+        const float x[4]{0, l * cv.of(b, nine::LeftScale, 1), w - r * cv.of(b, nine::RightScale, 1), w};
+        const float y[4]{0, t * cv.of(b, nine::TopScale, 1), h - d * cv.of(b, nine::BottomScale, 1), h};
         for (int j = 0; j < 3; ++j)
             for (int i = 0; i < 3; ++i)
                 if (i != 1 || j != 1 || !b.whole(nine::Hollow, 0)) draw({fx[i], fy[j], fx[i + 1], fy[j + 1]}, {x[i], y[j], x[i + 1], y[j + 1]});
