@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.6
+
+- **Touch screen for programs**: with this turned on in *Display*, Windows has a touch screen, and programs get every finger themselves. Browsers scroll and zoom as on
+  a tablet, and games with buttons on the screen can have several held at once. Off by default ([#698](https://github.com/everettjf/PocketNT/issues/698)).
+- **Two fingers zoom in the program** where the zoom of the picture is turned off ([#1148](https://github.com/everettjf/PocketNT/issues/1148)), and the wheel of the virtual
+  mouse turns to the left and right, too ([#1414](https://github.com/everettjf/PocketNT/issues/1414)).
+
 ## 0.6.5
 
 - **Virus warnings**: some scanners report the APK since 0.5.2, and a browser may then delete it. PocketNT's drivers and its desktop now say who made them, what they are for

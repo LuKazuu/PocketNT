@@ -231,6 +231,7 @@ Is ask(Call& c, Finger& f) {
     if (!now) return Is::Mouse;
     now->hwnd = w->hwnd;
     Window* top = w->top();
+    if (top->cls && str(top->cls->name) == u"Shell_TrayWnd") return Is::Mouse;  // the taskbar: Start closes when something else is activated
     if (queue_of(w->tid).active != top->hwnd || foreground_thread() != w->tid) {
         const u64 h = w->hwnd;
         const u64 r = send_message(c, w, WM_POINTERACTIVATE, u64(id) | hit << 16, top->hwnd);
@@ -289,8 +290,6 @@ bool touch_screen() { return session_has(SLOT_TOUCH) && touches().screen; }
 
 void touch_screen_line(const char* line) {
     touches().screen = *line == '1';
-    if (!session_has(SLOT_SHARED)) return;  // it is made with them
-    for (int i : {94, 95}) *gp<i32>(server_info() + srv::aiSysMet + 4u * i) = sys_metric(i);
 }
 
 // Of each finger on the screen: key, x, y, and 0 it comes, 1 it is there, 2 it goes.

@@ -80,8 +80,6 @@ i32 sys_metric(int i, u32 dpi) {
         }
         return 0;
     case 92: return s(4);
-    case 94: return touch_screen() ? 0xC1 : 0;  // SM_DIGITIZER: NID_INTEGRATED_TOUCH, _MULTI_INPUT, _READY
-    case 95: return touch_screen() ? 10 : 0;    // SM_MAXIMUMTOUCHES
     default: return 0;
     }
 }
