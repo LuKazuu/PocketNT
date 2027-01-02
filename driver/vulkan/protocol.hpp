@@ -16,9 +16,10 @@ using u32 = uint32_t;
 using u64 = uint64_t;
 using i32 = int32_t;
 
-constexpr u32 kProtocolVersion = 3;
+constexpr u32 kProtocolVersion = 4;
 constexpr u32 kDirectSlots = 3;
 constexpr u32 kReqDirectSwap = 1;
+constexpr u64 kBatchCall = ~u64(0);
 constexpr int kSocketFd = 3, kMemoryFd = 4;  // what the host's program gets from the kernel; 0 to 2 are the usual ones
 constexpr u32 kHeaderBytes = 4096;
 constexpr u32 kChannels = 16, kChannelBytes = 1u << 20;
