@@ -368,6 +368,7 @@ if command -v zig >/dev/null; then
     guest released -ld3d11 -ld3dcompiler_47 -ladvapi32
     guest sound -lole32 -lwinmm -luser32 -lmf -lmfplat -lmfuuid -ldsound -ldxguid -luuid
     guest wavenames -lole32 -lwinmm
+    guest soundpanel -lole32 -ladvapi32 -luser32
     guest camera -lole32 -loleaut32 -lmf -lmfplat -lmfreadwrite -lmfuuid -lstrmiids -luuid
     guest voicecall -lole32 -luuid
     guest capture -ld3d11 -ldxgi -ldwmapi -lole32 -luser32 -lgdi32 -lapi-ms-win-core-winrt-l1-1-0 -lapi-ms-win-core-winrt-string-l1-1-0
