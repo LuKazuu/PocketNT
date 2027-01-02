@@ -44,7 +44,7 @@ enum : u32 {
     kAnimation = 2, kSurfaceRef = 41, kEffectGroup = 57, kRectangleClip = 126, kRotate = 135, kScale = 139,
     kSection = 156, kTranslate = 176, kVisual = 182,
     // Of Windows.UI.Composition, 26H2 only: the number there and 2000.
-    kColourBrush = 2022, kBrushTransform = 2029, kTransform = 2030, kFormula = 2058, kTracker = 2088, kBinding = 2089, kNineGrid = 2111, kProperties = 2122,
+    kColourBrush = 2022, kBrushTransform = 2029, kTransform = 2030, kFormula = 2058, kTracker = 2088, kBinding = 2089, kMaskBrush = 2105, kNineGrid = 2111, kProperties = 2122,
     kSprite = 2164, kSurfaceBrush = 2167,
 };
 // 26H2 has other numbers for some of the types, and the same for properties and commands.
@@ -276,7 +276,7 @@ struct Box {
 // One of the pictures that a tree of visuals comes to: `from` of a frame at `to` (local coordinates) through m, or all of one colour.
 struct Picture {
     std::shared_ptr<const Frame> frame;  // only until it is drawn: what a window shows is not to keep a program's memory
-    u32 colour = 0;
+    u32 colour = 0;  // with a frame, the source colour shown through its alpha
     bool inverts = false;  // what is there, by the colour
     Box from{0, 0, 1, 1}, to{};
     Matrix m;
@@ -766,7 +766,12 @@ void put(Canvas& cv, const Picture& p) {
     u32 k = static_cast<u32>(std::lround(std::min(p.opacity, 1.f) * 256)), solid = f.opaque ? 0xFF000000 : 0;
     float sx = (from.r - from.l) / w, sy = (from.b - from.t) / h;
     bool plain = m.a == 1 && m.d == 1 && m.b == 0 && m.c == 0 && std::fabs(sx - 1) < 1e-4f && std::fabs(sy - 1) < 1e-4f;
-    if (plain) {
+    const bool tinted = p.frame && p.colour;
+    auto sample = [&](u32 v) {
+        v |= solid;
+        return tinted ? scaled(p.colour, ((v >> 24) * k + 127) / 255) : k == 256 ? v : scaled(v, k);
+    };
+    if (plain && !tinted) {
         i32 dx = i32(std::lround(from.l - to.l - m.x)), dy = i32(std::lround(from.t - to.t - m.y));
         x0 = std::max(x0, -dx), x1 = std::min(x1, f.width - dx), y0 = std::max(y0, -dy), y1 = std::min(y1, f.height - dy);
         for (i32 y = y0; y < y1; ++y) {
@@ -793,7 +798,7 @@ void put(Canvas& cv, const Picture& p) {
                 const u32* s = cv.read(f, last = py, 0, f.width);
                 for (i32 x = x0; x < x1; ++x) {
                     const i32 px = cv.column[size_t(x)];
-                    cv.line[size_t(x)] = px < 0 ? 0 : scaled(s[px] | solid, k);
+                    cv.line[size_t(x)] = px < 0 ? 0 : sample(s[px]);
                 }
             }
             over_row(cv.px + size_t(y) * cv.w + x0, cv.line.data() + x0, x1 - x0);
@@ -807,9 +812,9 @@ void put(Canvas& cv, const Picture& p) {
             if (u < 0 || v < 0 || u >= w || v >= h) continue;
             i32 px = i32(from.l + u * sx), py = i32(from.t + v * sy);
             if (px < 0 || py < 0 || px >= f.width || py >= f.height) continue;
-            u32 s = *cv.read(f, py, px, 1) | solid;
+            u32 s = sample(*cv.read(f, py, px, 1));
             u32& d = cv.px[size_t(y) * cv.w + x];
-            d = over_one(k == 256 ? s : scaled(s, k), d);
+            d = over_one(s, d);
         }
 }
 
@@ -889,13 +894,31 @@ void surface(Canvas& cv, const Resource& r, const Box& part, const Box& to, cons
 
 // Paints a rectangle of that size with a brush. The clip is inside of it.
 void paint(Canvas& cv, const Resource& b, float w, float h, const Matrix& m, const Box& clip, float opacity, bool inverts) {
+    auto premultiply = [](const float (&q)[4]) {
+        auto byte = [](float v) { return u32(std::lround(std::clamp(v, 0.f, 1.f) * 255)); };
+        return byte(q[3]) << 24 | byte(q[0] * q[3]) << 16 | byte(q[1] * q[3]) << 8 | byte(q[2] * q[3]);
+    };
+    if (b.type == kMaskBrush) {
+        // The mask's alpha multiplies the premultiplied source; its RGB does not affect the output.
+        const auto source = b.ref(0), mask = b.ref(1);
+        float rgba[4];
+        if (!source || source->type != kColourBrush || !source->vector(colour::Rgba, rgba) || !mask || mask->type != kSurfaceBrush) return;
+        const u32 tint = premultiply(rgba);
+        if (!(tint >> 24)) return;
+        const size_t first = cv.all.size();
+        paint(cv, *mask, w, h, m, clip, opacity, false);
+        for (size_t i = first; i < cv.all.size(); ++i) {
+            cv.all[i].colour = tint;
+            cv.all[i].opaque = false;
+        }
+        return;
+    }
     const auto cut = b.type == kNineGrid ? b.ref(nine::Source) : nullptr;  // another brush, whose picture this one cuts up
     const Resource& of = cut ? *cut : b;
     const auto s = of.type == kSurfaceBrush ? of.ref(brush::Surface) : nullptr;
     float q[4]{};
     if (!s && !(of.type == kColourBrush && of.vector(colour::Rgba, q) && q[3] > 0)) return;
-    auto byte = [](float v) { return u32(std::lround(std::clamp(v, 0.f, 1.f) * 255)); };
-    const u32 one = byte(q[3]) << 24 | byte(q[0] * q[3]) << 16 | byte(q[1] * q[3]) << 8 | byte(q[2] * q[3]);
+    const u32 one = premultiply(q);
     if (!s && inverts) return picture(cv, {.colour = one, .inverts = true, .to = clip, .clip = clip, .opacity = opacity});
     auto draw = [&](const Box& from, const Box& to) {
         if (s) surface(cv, *s, from, to, m, clip, opacity);
@@ -1031,7 +1054,7 @@ bool Channel::draw() {
         size_t first_put = 0;
         if (!cv.all.empty() && !cv.part.empty()) {
             auto& p0 = cv.all[0];
-            if (!p0.inverts && p0.frame && p0.at.left <= cv.part.left && p0.at.top <= cv.part.top &&
+            if (!p0.inverts && !p0.colour && p0.frame && p0.at.left <= cv.part.left && p0.at.top <= cv.part.top &&
                 p0.at.right >= cv.part.right && p0.at.bottom >= cv.part.bottom) {
                 const float pw = p0.to.r - p0.to.l, ph = p0.to.b - p0.to.t;
                 const u32 k = static_cast<u32>(std::lround(std::min(p0.opacity, 1.f) * 256));
