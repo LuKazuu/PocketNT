@@ -1314,11 +1314,30 @@ NTSYS(NtUserCreateDCompositionHwndTarget) {
 }
 NTSYS(NtUserDestroyDCompositionHwndTarget) { return 1; }
 
-// NtUserGetResizeDCompositionSynchronizationObject(hwnd, handle* out): return a signaled event handle so callers
-// coordinating DComp resize do not receive STATUS_NOT_IMPLEMENTED / an uninitialized handle.
+// Each process can obtain more than one handle for a window. Keep them
+// referring to the same event while a caller holds a handle.
+static std::map<u64, std::weak_ptr<Event>> resize_events;
 NTSYS(NtUserGetResizeDCompositionSynchronizationObject) {
-    if (!window(c.arg(0)) || !c.arg(1)) return 0;
-    put_word(c.arg(1), handles().insert(std::make_shared<Event>(true, true), 0x1F0003));
+    Window* w = window(c.arg(0));
+    if (!w || !AddressSpace::get().writable(c.arg(1), programs_own(c.arg(1)) ? 4 : 8)) return 0;
+    std::erase_if(resize_events, [](const auto& e) { return e.second.expired(); });
+    auto& ref = resize_events[w->hwnd];
+    auto event = ref.lock();
+    if (!event) ref = event = std::make_shared<Event>(true, true);
+    put_word(c.arg(1), handles().insert(event, 0x1F0003));
+    return 1;
+}
+
+NTSYS(NtUserLayoutCompleted) {
+    Window* w = window(c.arg(0));
+    if (!w) return 0;
+    auto it = resize_events.find(w->hwnd);
+    if (it != resize_events.end()) {
+        if (auto event = it->second.lock()) {
+            std::lock_guard lock(wait_mutex());
+            event->set(true);
+        }
+    }
     return 1;
 }
 

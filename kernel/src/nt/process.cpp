@@ -727,7 +727,7 @@ NTSYS(NtRaiseException) {
     if (debug_notify_exception(c.uc, rec, true)) {
         return st::SUCCESS;
     }
-    if (g_verbose >= 1)
+    if (log_again(rec.ExceptionAddress))
         logf("[exception] raised %08x at %llx", rec.ExceptionCode, (unsigned long long)rec.ExceptionAddress);
     crash_seen(c.uc, rec);
     raise_exception(c.uc, rec);

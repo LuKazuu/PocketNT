@@ -353,13 +353,13 @@ bool gpu_direct_read(const DirectFrame& f) {
         g_header->sleeping = 0;
         syscall(SYS_futex, &g_header->sleeping, FUTEX_WAKE, 1, nullptr, nullptr, 0);
     }
-    for (int i = 0; i < 10; ++i) {
+    // For as long as it takes, as gpu_wait does: a copy that comes after the caller went on would put red where blue is expected.
+    for (;;) {
         const u32 have = __atomic_load_n(&g_header->direct_have, __ATOMIC_ACQUIRE);
         if (have == want) return true;
         if (g_header->lost) return false;
         wait_word(&g_header->direct_have, have, 100);
     }
-    return false;
 }
 
 bool gpu_direct_turn(u64 hwnd) {

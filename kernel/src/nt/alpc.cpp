@@ -1679,8 +1679,8 @@ NTSYS(NtAlpcDeletePortSection) { return st::SUCCESS; }
 // NtAlpcCreateSectionView(PortHandle, Flags, ALPC_DATA_VIEW_ATTR {Flags, SectionHandle, ViewBase, ViewSize})
 NTSYS(NtAlpcCreateSectionView) {
     NTSTATUS s;
-    auto po = port_of(c.arg(0), s);
-    if (!po || !po->port) return s;
+    auto po = port_of(c.arg(0), s);  // the kernel's own ports take views as well: that of the desktop window manager gets pictures in them
+    if (!po) return s;
     const Attribute a{c.arg(2), false, programs_own(c.arg(2))};
     u64 size = align_up(a.wide(0x18), kPage);
     if (!size || size > (64u << 20)) return st::INVALID_PARAMETER;
