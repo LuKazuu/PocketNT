@@ -20,7 +20,7 @@
   that use DirectShow, by bread390831-dot, [#1476](https://github.com/everettjf/PocketNT/pull/1476).
 - **Drawing**: paths, [#1592](https://github.com/everettjf/PocketNT/pull/1592), arcs, pies and a fill up to a colour, [#1542](https://github.com/everettjf/PocketNT/pull/1542), letters that stand where the font wants them, [#1622](https://github.com/everettjf/PocketNT/pull/1622) and [#1525](https://github.com/everettjf/PocketNT/pull/1525), all by sinyuryuu. Older programs on a Chinese, Japanese or Korean Windows
   no longer show mojibake in Western fonts ([#1588](https://github.com/everettjf/PocketNT/issues/1588)).
-- **Newer programs' windows**: brushes with a transform, nine-grid borders, masks and matrices are drawn right, and programs made with WinUI get further, by JamieJiami, in twenty pull requests for
+- **Newer programs' windows**: brushes with a transform, nine-grid borders, masks and matrices are drawn right, and programs made with WinUI get further, by JamieJiami, in eighteen pull requests for
   [#131](https://github.com/everettjf/PocketNT/issues/131).
 - **Graphics**: memory that a program no longer uses goes back to the phone, [#1549](https://github.com/everettjf/PocketNT/pull/1549) and [#1662](https://github.com/everettjf/PocketNT/pull/1662), and pictures are right on the Galaxy S23 and S26, [#1548](https://github.com/everettjf/PocketNT/pull/1548), [#1590](https://github.com/everettjf/PocketNT/pull/1590) and [#1613](https://github.com/everettjf/PocketNT/pull/1613), by sinyuryuu. Shaders that
   ended the compilers of Mali and PowerVR are made in another way.

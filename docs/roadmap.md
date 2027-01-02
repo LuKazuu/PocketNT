@@ -394,7 +394,7 @@ there are four habits, in every version:
 ## 0.6.6: Storage, and touch (done)
 
 What is new is in [the change log](https://github.com/everettjf/PocketNT/blob/main/CHANGELOG.md): USB drives that appear as they are plugged in, a touch screen for programs, and about
-ninety pull requests. The changes at the core went in one after the other, each tried with the set of programs.
+seventy-four pull requests. The changes at the core went in one after the other, each tried with the set of programs.
 
 To be seen by those who reported it: sound in Feeding Frenzy, TongdaXin's texts with a Chinese Windows ([#1588](https://github.com/everettjf/PocketNT/issues/1588), [#1599](https://github.com/everettjf/PocketNT/issues/1599)), Baro ([#1630](https://github.com/everettjf/PocketNT/issues/1630)), the brightness of a Redmi K20 Pro ([#1634](https://github.com/everettjf/PocketNT/issues/1634)), and the
 sync of VS Code's settings ([#1595](https://github.com/everettjf/PocketNT/issues/1595)). Fraps no longer fills the log ([#1640](https://github.com/everettjf/PocketNT/issues/1640)), but why it shows no window is not known.
