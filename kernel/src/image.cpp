@@ -10,6 +10,7 @@
 #include <sys/mman.h>
 #include <sys/random.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -543,7 +544,9 @@ constexpr char kOriginMagic[8] = {'P', 'N', 'T', 'I', 'M', 'G', '0', '1'};
 constexpr char kOriginMagicPieces[8] = {'P', 'N', 'T', 'I', 'M', 'P', '0', '2'};  // made where atomics are replaced
 // Where they go: above what programs usually get, and the session (win32k::g_session_base).
 constexpr u64 kSharedLow = 0x2000000000, kSharedHigh = 0x2F00000000;
-constexpr u64 kSharedLimit = 1ull << 30;  // Keep the on-disk image cache below 1 GiB.
+constexpr u64 kSharedLimit = 1ull << 30;  // Keep the on-disk image cache below 1 GiB,
+constexpr time_t kRecent = 3600, kDay = 86400;  // but for images used within the hour: they would only be made again.
+constexpr u64 kTidyAfter = 256ull << 20;  // That much in new images is reason enough to look, before the day is over.
 
 std::string g_images;  // the directory; empty: none
 std::vector<std::string> g_installed;  // the directories whose images are kept
@@ -577,19 +580,23 @@ std::string shared_name(const std::string& path, bool ec = ec_view()) {
     return g_images + name;
 }
 
+void tidy_if_due(u64 made);
+
 // Images are discarded by when they were last used. The image itself is not touched for that: an overlay would copy all of it into
-// its upper layer. One that is older than a day has an empty file in "used" instead, which is touched at most once a day.
+// its upper layer. One that is older than an hour has an empty file in "used" instead, which is touched at most once an hour.
+// That is also when a session that makes no new images, and may last for weeks, sees whether a cleanup is due.
 std::string used_mark(const std::string& name) { return g_images + "/used" + name.substr(name.rfind('/')); }
 
 void note_use(const std::string& name, time_t made) {
     const time_t now = time(nullptr);
-    if (now - made < 86400) return;
+    if (now - made < kRecent) return;
     struct stat sb;
     const std::string mark = used_mark(name);
-    if (stat(mark.c_str(), &sb) == 0 && now - sb.st_mtime < 86400) return;
+    if (stat(mark.c_str(), &sb) == 0 && now - sb.st_mtime < kRecent) return;
     if (int fd = ::open(mark.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0600); fd >= 0) {
         futimens(fd, nullptr);
         ::close(fd);
+        tidy_if_due(0);
     }
 }
 
@@ -663,14 +670,19 @@ int make_shared_image(const Section& sec, const std::string& name, Origin& o) {
         ::close(fd);
         fd = -1;
     }
+    if (ok) tidy_if_due(end_of_all);
     return fd;
+}
+
+bool is_installed(const std::string& path) {
+    for (auto& d : g_installed)
+        if (path.compare(0, d.size(), d) == 0) return true;
+    return false;
 }
 
 int shared_image(const Section& sec, Origin& o) {
     if (g_images.empty() || !sec.img.wide || sec.img.size_of_image < kPage) return -1;
-    bool installed = false;
-    for (auto& d : g_installed) installed |= sec.host_path.compare(0, d.size(), d) == 0;
-    if (!installed || !origin_of(sec.fd, sec.host_path, o)) return -1;
+    if (!is_installed(sec.host_path) || !origin_of(sec.fd, sec.host_path, o)) return -1;
     const std::string name = shared_name(sec.host_path);
     int fd = ::open(name.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd >= 0) {
@@ -741,17 +753,35 @@ NTSTATUS map_shared_image(const std::shared_ptr<Section>& sec, int fd, u64 made_
     return st::SUCCESS;
 }
 
-// Once a day: discard stale images and keep the cache bounded.
+// What the file "tidied" has. Whoever cleans up keeps it locked meanwhile.
+struct Tidied {
+    i64 next;  // when to clean up at the latest
+    u64 made;  // bytes in new images since the last time
+    bool due(time_t now) const { return now >= next || next - now > kDay || made >= kTidyAfter; }
+};
+
+// The file, locked, and what is in it. -1: another one has it.
+int open_tidied(Tidied& t) {
+    int fd = ::open((g_images + "/tidied").c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        ::close(fd);
+        return -1;
+    }
+    if (fd >= 0 && pread(fd, &t, sizeof t, 0) != sizeof t) t = {};
+    return fd;
+}
+
+// When it is due: discard stale images and keep the cache bounded. An image that is mapped somewhere stays there without its file.
 void tidy_shared_images() {
-    const std::string mark = g_images + "/tidied";
     struct stat sb;
     const time_t now = time(nullptr);
-    if (stat(mark.c_str(), &sb) == 0 && now >= sb.st_mtime && now - sb.st_mtime < 86400) return;
-    int m = ::open(mark.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
-    if (m < 0 || write(m, "1", 1) != 1) return void(m >= 0 && ::close(m));
-    ::close(m);
+    Tidied t;
+    const int mark = open_tidied(t);
+    if (mark < 0) return;
+    if (!t.due(now) || stat(g_images.c_str(), &sb) != 0) return void(::close(mark));
+    const bool no_disk = !major(sb.st_dev);  // an overlay, say
     DIR* d = opendir(g_images.c_str());
-    if (!d) return;
+    if (!d) return void(::close(mark));
     struct Cached { std::string path; u64 size; time_t used; };
     std::vector<Cached> cached;
     u64 total = 0;
@@ -782,7 +812,7 @@ void tidy_shared_images() {
         if (!good) {
             unlink(path.c_str());
             unlink(used_mark(path).c_str());
-        } else {
+        } else if (!no_disk || !major(was.device)) {  // else it was made on a disk, and is in the layer below: removing it frees nothing
             cached.push_back({path, size, used});
             total += size;
         }
@@ -791,11 +821,28 @@ void tidy_shared_images() {
     if (total > kSharedLimit) {
         std::sort(cached.begin(), cached.end(), [](const Cached& a, const Cached& b) { return a.used < b.used; });
         for (const auto& image : cached) {
-            if (total <= kSharedLimit) break;
+            if (total <= kSharedLimit || now - image.used < kRecent) break;
             if (unlink(image.path.c_str()) == 0) total -= image.size;
             unlink(used_mark(image.path).c_str());
         }
     }
+    t = {now + (total > kSharedLimit ? kRecent : kDay), 0};
+    if (pwrite(mark, &t, sizeof t, 0) != sizeof t) PN_TRACE("    the cleanup of images cannot be noted: %s", std::strerror(errno));
+    ::close(mark);
+}
+
+// made: the bytes of a new image. The cleanup is done on a thread of its own, as a program waits for its DLL.
+void tidy_if_due(u64 made) {
+    Tidied t;
+    const int fd = open_tidied(t);
+    if (fd < 0) return;  // one is being done
+    t.made += made;
+    const bool noted = !made || pwrite(fd, &t, sizeof t, 0) == sizeof t;
+    ::close(fd);
+    pthread_t thread;
+    if (noted && t.due(time(nullptr)) &&
+        pthread_create(&thread, nullptr, [](void*) -> void* { return tidy_shared_images(), nullptr; }, nullptr) == 0)
+        pthread_detach(thread);
 }
 
 }  // namespace
@@ -809,6 +856,12 @@ void images_init(const std::string& root, bool tidy) {
                           "/Users/user/AppData/Local/Programs/", "/Users/user/AppData/Local/Apps/2.0/"})
         g_installed.push_back(root + d);
     if (tidy) tidy_shared_images();
+}
+
+void image_deleted(const std::string& path) {
+    if (g_images.empty() || !is_installed(path)) return;
+    for (bool ec : {false, true})
+        if (const std::string name = shared_name(path, ec); unlink(name.c_str()) == 0) unlink(used_mark(name).c_str());
 }
 
 static NTSTATUS map_image_impl(const std::shared_ptr<Section>& sec, u64& base, u64 zero_bits) {
