@@ -105,6 +105,7 @@ struct Surface : pn::Object {
     Surface() : pn::Object(pn::ObjType::Other) { kind = kKind; }
     std::mutex mu;
     std::shared_ptr<Frame> frame;
+    std::shared_ptr<dxgk::Object> coverage;  // alpha-only: not a four-byte color frame
     std::shared_ptr<Semaphore> slot;  // of the swap chain, see frame_slot_of
     const u64 id = [] {
         static std::atomic<u64> last{0};
@@ -113,9 +114,16 @@ struct Surface : pn::Object {
     u64 count = 0;
     static inline std::atomic<int> textured{0};  // those with a texture that the program draws on
     ~Surface() { set(nullptr); }
+    void bind_coverage(std::shared_ptr<dxgk::Object> a) {  // mu held
+        if (coverage == a) return;
+        if (coverage) --coverage->coverage_bindings;
+        if (a) ++a->coverage_bindings;
+        coverage = std::move(a);
+    }
     // changed: where it is not like the one before.
-    void set(std::shared_ptr<Frame> f, const Rect& changed = {}) {
+    void set(std::shared_ptr<Frame> f, const Rect& changed = {}, std::shared_ptr<dxgk::Object> a = {}) {
         std::lock_guard lk(mu);
+        bind_coverage(std::move(a));
         textured += int(f && f->live) - int(frame && frame->live);
         if (f && !f->live) {
             const bool like = frame && frame->surface == id && frame->width == f->width && frame->height == f->height;
@@ -1164,13 +1172,19 @@ NTSYS(NtCreateCompositionSurfaceHandle) {
     return st::SUCCESS;
 }
 // The texture behind a handle of Direct3D's, as it is whenever one looks, or null.
-static std::shared_ptr<Frame> shared_texture(u64 handle) {
+static std::shared_ptr<Frame> shared_texture(u64 handle, std::shared_ptr<dxgk::Object>& alpha) {
     NTSTATUS s;
     for (auto& o : dxgk::shared_objects(handle, s))
         for (auto& t : o->whole)
             if (t->memory) {
-                auto f = std::make_shared<Frame>(Frame{i32(t->what.width), i32(t->what.height), {}, t, gp<u8>(t->memory), t->what.pitch});
-                f->rgba = t->what.format >= 27 && t->what.format <= 29;  // R8G8B8A8 and its kin
+                const auto& a = t->what;
+                if (a.format == 65) {
+                    if (a.width && a.height && a.pitch >= a.width && u64(a.height - 1) * a.pitch + a.width <= t->size)
+                        alpha = t;
+                    return nullptr;  // do not sample one-byte coverage as a color frame
+                }
+                auto f = std::make_shared<Frame>(Frame{i32(a.width), i32(a.height), {}, t, gp<u8>(t->memory), a.pitch});
+                f->rgba = a.format >= 27 && a.format <= 29;  // R8G8B8A8 and its kin
                 return f;
             }
     return nullptr;
@@ -1182,12 +1196,24 @@ NTSYS(NtBindCompositionSurface) {
     if (!s) return st::INVALID_HANDLE;
     if (u64 p = c.arg(5)) {
         p += programs_own(p) ? 0x94 : 0x9C;
-        if (*gp<u32>(p) != 1) return st::SUCCESS;
-        s->set(shared_texture(get_word(p + 4)));
+        if (*gp<u32>(p) != 1) {
+            std::lock_guard lk(s->mu);
+            s->bind_coverage(nullptr);
+            return st::SUCCESS;
+        }
+        std::shared_ptr<dxgk::Object> alpha;
+        auto frame = shared_texture(get_word(p + 4), alpha);
+        s->set(std::move(frame), {}, std::move(alpha));
     }
     return st::SUCCESS;
 }
-NTSYS(NtUnBindCompositionSurface) { return object_as<Surface>(c.arg(0)) ? st::SUCCESS : st::INVALID_HANDLE; }
+NTSYS(NtUnBindCompositionSurface) {
+    auto s = object_as<Surface>(c.arg(0));
+    if (!s) return st::INVALID_HANDLE;
+    std::lock_guard lk(s->mu);
+    s->bind_coverage(nullptr);
+    return st::SUCCESS;
+}
 
 // NtTokenManagerCreateCompositionTokenHandle({surface, area}*, how many, ...): that is where the program has drawn. dcomp.dll never
 // asks for the token itself.

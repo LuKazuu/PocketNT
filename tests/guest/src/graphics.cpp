@@ -461,6 +461,39 @@ static int compositor(const char* mode = nullptr) {
         DestroyWindow(h);
         return !ok;
     }
+    if (only("--a8-redraw")) {
+        // An A8 drawing surface is a coverage atlas, not the pixels of the window. Do not attach it to a color brush.
+        void* alpha = nullptr;
+        CK(call(graphics, 6, V2{40, 20}, 65 /* A8_UNORM */, 1 /* premultiplied */, &alpha));
+        void* const on = as(alpha, kSurfaceInterop);
+        auto update = [&](BYTE value) {
+            RECT part{0, 0, 40, 20};
+            POINT offset{};
+            ID3D11Texture2D* tx = nullptr;
+            CK(call(on, 3, &part, &__uuidof(ID3D11Texture2D), (void**)&tx, &offset));
+            D3D11_TEXTURE2D_DESC desc{};
+            tx->GetDesc(&desc);
+            if (desc.Format != DXGI_FORMAT_A8_UNORM || offset.x < 0 || offset.y < 0 ||
+                UINT(offset.x) + 40 > desc.Width || UINT(offset.y) + 20 > desc.Height) {
+                tx->Release();
+                call(on, 4);
+                return 1;
+            }
+            BYTE row[40 * 20];
+            memset(row, value, sizeof row);
+            D3D11_BOX box{UINT(offset.x), UINT(offset.y), 0, UINT(offset.x) + 40, UINT(offset.y) + 20, 1};
+            dc->UpdateSubresource(tx, 0, &box, row, 40, 0);
+            tx->Release();
+            CK(call(on, 4));  // EndDraw
+            const char* completion = commit();
+            HRESULT reason = d->GetDeviceRemovedReason();
+            printf("A8 draw %u on format %u: commit %s, device %08lx\n", UINT(value), UINT(desc.Format), completion, DWORD(reason));
+            return strcmp(completion, "complete") != 0 || FAILED(reason) ? 1 : 0;
+        };
+        bool ok = !update(128) && !update(255);
+        DestroyWindow(h);
+        return !ok;
+    }
     printf("  the commit is %s\n", commit());
     HDC screen = GetDC(0);  // it is over the window, not in it
     POINT o = {};
@@ -569,7 +602,37 @@ static int compositor(const char* mode = nullptr) {
     return 0;
 }
 
+// A redirected drawing update is not a flip-model swap chain. Leave A8 out of the latter.
+static int alpha_flip_formats() {
+    ID3D11Device* d = nullptr;
+    IDXGIFactory2* factory = nullptr;
+    CK(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                         nullptr, 0, D3D11_SDK_VERSION, &d, nullptr, nullptr));
+    CK(CreateDXGIFactory2(0, __uuidof(IDXGIFactory2), (void**)&factory));
+    auto create = [&](DXGI_FORMAT format) {
+        DXGI_SWAP_CHAIN_DESC1 desc{};
+        desc.Width = desc.Height = 64;
+        desc.Format = format;
+        desc.SampleDesc.Count = 1;
+        desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        desc.BufferCount = 2;
+        desc.Scaling = DXGI_SCALING_STRETCH;
+        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+        desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+        IDXGISwapChain1* chain = nullptr;
+        HRESULT hr = factory->CreateSwapChainForComposition(d, &desc, nullptr, &chain);
+        if (chain) chain->Release();
+        printf("flip swap chain format %u: %08lx\n", UINT(format), DWORD(hr));
+        return hr;
+    };
+    HRESULT bgra = create(DXGI_FORMAT_B8G8R8A8_UNORM), alpha = create(DXGI_FORMAT_A8_UNORM);
+    factory->Release();
+    d->Release();
+    return bgra == S_OK && alpha == DXGI_ERROR_INVALID_CALL ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && !strcmp(argv[1], "--a8-flip-formats")) return alpha_flip_formats();
     const char* const mode = argc == 2 && !strncmp(argv[1], "--", 2) ? argv[1] : nullptr;  // one part alone
     if (argc > 1 && !mode) g_driver = D3D_DRIVER_TYPE_HARDWARE;
     setvbuf(stdout, 0, _IONBF, 0);
