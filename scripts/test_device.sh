@@ -130,6 +130,7 @@ if command -v zig >/dev/null; then
     guest dispatchidle -luser32
     guest signals -luser32
     guest threads -lgdi32 -luser32
+    guest remotecontext
     guest newapc
     guest apcwaits -lws2_32 -luser32
     guest packetowner -lws2_32

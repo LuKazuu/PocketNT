@@ -190,6 +190,7 @@ u32 mail_seen();
 void wait_mail(u32 seen, const std::chrono::steady_clock::time_point* deadline);  // no lock held
 // Mutants a thread that ended still had.
 void thread_ended(u64 tid);
+void thread_exited(Thread& th);  // wait_mutex held: publish completion to remote handles
 
 // Named objects, for all processes. Guard held.
 Cell* find_name(const std::u16string& path);
