@@ -85,6 +85,10 @@ static bool decode_one_second() {
     IBaseFilter* decoder = nullptr;
     IMediaControl* control = nullptr;
     IMediaEvent* events = nullptr;
+    HRESULT render_hr = E_FAIL;
+    HRESULT run_hr = E_FAIL;
+    HRESULT wait_hr = E_FAIL;
+    long event_code = -1;
     bool ok = false;
 
     if (SUCCEEDED(graph->AddSourceFilter(kClip, L"MPEG-1 source", &source)) &&
@@ -108,45 +112,52 @@ static bool decode_one_second() {
         // sets up its window. The old Sample Grabber only takes VIDEOINFOHEADER,
         // while the DTV decoder's output is VIDEOINFOHEADER2.
         IPin* output = find_pin(decoder, PINDIR_OUTPUT, &MEDIATYPE_Video);
-        const HRESULT hr = output ? graph->Render(output) : E_FAIL;
+        render_hr = output ? graph->Render(output) : E_FAIL;
         if (output) output->Release();
-        ok = SUCCEEDED(hr);
+        ok = SUCCEEDED(render_hr);
     }
     if (ok) {
         ok = SUCCEEDED(graph->QueryInterface(IID_IMediaControl, reinterpret_cast<void**>(&control))) &&
              SUCCEEDED(graph->QueryInterface(IID_IMediaEvent, reinterpret_cast<void**>(&events)));
     }
 
-    if (ok && SUCCEEDED(control->Run())) {
-        long event = 0;
-        ok = SUCCEEDED(events->WaitForCompletion(30000, &event));
-        control->Stop();
-    }
-
     LONG not_dropped = 0;
     int drawn = 0;
-    IEnumFilters* filters = nullptr;
-    if (graph && SUCCEEDED(graph->EnumFilters(&filters)) && filters) {
-        IBaseFilter* filter = nullptr;
-        while (filters->Next(1, &filter, nullptr) == S_OK) {
-            IQualProp* quality = nullptr;
-            if (SUCCEEDED(filter->QueryInterface(IID_IQualProp, reinterpret_cast<void**>(&quality))) && quality) {
-                int frames = 0;
-                quality->get_FramesDrawn(&frames);
-                drawn += frames;
-                quality->Release();
+    if (ok) {
+        run_hr = control->Run();
+        ok = SUCCEEDED(run_hr);
+    }
+    if (ok) {
+        wait_hr = events->WaitForCompletion(30000, &event_code);
+        ok = SUCCEEDED(wait_hr);
+        // IQualProp resets its counters when the graph stops. Read the frame
+        // counts while the renderer is still running.
+        if (ok) {
+            IEnumFilters* filters = nullptr;
+            if (SUCCEEDED(graph->EnumFilters(&filters)) && filters) {
+                IBaseFilter* filter = nullptr;
+                while (filters->Next(1, &filter, nullptr) == S_OK) {
+                    IQualProp* quality = nullptr;
+                    if (SUCCEEDED(filter->QueryInterface(IID_IQualProp, reinterpret_cast<void**>(&quality))) && quality) {
+                        int frames = 0;
+                        quality->get_FramesDrawn(&frames);
+                        drawn += frames;
+                        quality->Release();
+                    }
+                    IAMDroppedFrames* dropped_frames = nullptr;
+                    if (SUCCEEDED(filter->QueryInterface(IID_IAMDroppedFrames,
+                                                         reinterpret_cast<void**>(&dropped_frames))) && dropped_frames) {
+                        LONG n = 0;
+                        dropped_frames->GetNumNotDropped(&n);
+                        not_dropped += n;
+                        dropped_frames->Release();
+                    }
+                    filter->Release();
+                }
+                filters->Release();
             }
-            IAMDroppedFrames* dropped_frames = nullptr;
-            if (SUCCEEDED(filter->QueryInterface(IID_IAMDroppedFrames,
-                                                 reinterpret_cast<void**>(&dropped_frames))) && dropped_frames) {
-                LONG n = 0;
-                dropped_frames->GetNumNotDropped(&n);
-                not_dropped += n;
-                dropped_frames->Release();
-            }
-            filter->Release();
         }
-        filters->Release();
+        control->Stop();
     }
 
     if (control) control->Release();
@@ -156,7 +167,12 @@ static bool decode_one_second() {
     if (source) source->Release();
     if (graph) graph->Release();
 
-    return ok && (drawn > 0 || not_dropped > 0);
+    const bool frames = ok && (drawn > 0 || not_dropped > 0);
+    if (!frames)
+        fprintf(stderr, "mpeg diagnostic: render %08lx, run %08lx, wait %08lx, event %ld, drawn %d, not dropped %ld\n",
+                static_cast<unsigned long>(render_hr), static_cast<unsigned long>(run_hr),
+                static_cast<unsigned long>(wait_hr), event_code, drawn, not_dropped);
+    return frames;
 }
 
 int main() {
