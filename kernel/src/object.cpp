@@ -11,10 +11,16 @@
 
 namespace pn {
 
+u64 allocate_luid() {
+    static std::atomic<u64> next{0x10000};
+    return (static_cast<u64>(getpid()) << 24) + next++;
+}
+
 const char* type_name(ObjType t) {
     static const char* names[] = {"File", "Directory", "SymbolicLink", "Event", "Mutant", "Semaphore", "Timer",
                                   "Section", "Key", "Process", "Thread", "Token", "IoCompletion", "KeyedEvent",
-                                  "TpWorkerFactory", "Job", "ALPC Port", "WaitCompletionPacket", "DxgkSharedResource", "Driver", "DebugObject", "Other"};
+                                  "TpWorkerFactory", "Job", "ALPC Port", "WaitCompletionPacket", "DxgkSharedResource", "Driver", "DebugObject", "Other", "Composition"};
+    static_assert(sizeof(names) / sizeof(names[0]) == kObjTypes, "object type names and handle counters must cover the same types");
     return names[static_cast<int>(t)];
 }
 

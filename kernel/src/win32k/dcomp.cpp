@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -139,6 +140,16 @@ struct Surface : pn::Object {
         return frame;
     }
 };
+// The input sink has an identity of its own: duplicating a handle must
+// neither assign another LUID nor tie the LUID to the HWND's lifetime.
+struct InputSink : pn::Object {
+    static constexpr char kKind[] = "composition input sink";
+    InputSink(u64 w, u32 p) : pn::Object(pn::ObjType::Composition), hwnd(w), pid(p) { kind = kKind; }
+    const u64 hwnd;  // full HWND including its generation; never a guest-supplied process pointer
+    const u32 pid;
+    const u64 luid = allocate_luid();
+};
+
 struct Target : pn::Object {
     static constexpr char kKind[] = "composition target";
     Target() : pn::Object(pn::ObjType::Other) { kind = kKind; }
@@ -1419,25 +1430,50 @@ NTSYS(NtUserLayoutCompleted) {
     return 1;
 }
 
-// NtCreateCompositionInputSink({size, for whom...}*, handle* out): takes the input of what is composed in a window. Here the
-// window gets it anyway.
+// Windows 11 desktop XAML supplies a 0x128-byte descriptor with three
+// { kind = 2, HWND } entries targeting the same window. Other endpoint
+// forms need their own validation: successful creation is not input routing.
 NTSYS(NtCreateCompositionInputSink) {
-    if (!c.arg(1)) return st::INVALID_PARAMETER;
-    put_word(c.arg(1), handles().insert(std::make_shared<Generic>(pn::ObjType::Other), 0x1F0003));
+    auto& vm = AddressSpace::get();
+    const u64 desc = c.arg(0), out = c.arg(1);
+    if (!vm.readable(desc, sizeof(u32)) || !vm.writable(out, programs_own(out) ? 4 : 8))
+        return st::ACCESS_VIOLATION;
+    std::array<u64, 0x128 / sizeof(u64)> fields{};
+    if (*gp<u32>(desc) != sizeof(fields)) return st::NOT_SUPPORTED;
+    if (!vm.readable(desc, sizeof(fields))) return st::ACCESS_VIOLATION;
+    std::memcpy(fields.data(), gp<void>(desc), sizeof(fields));
+    const u64 hwnd = fields[0x10 / 8];
+    std::array<u64, 0x128 / sizeof(u64)> expected{};
+    expected[0] = sizeof(expected);
+    for (unsigned offset : {0x08u, 0x78u, 0xb0u}) {
+        expected[offset / 8] = 2;
+        expected[offset / 8 + 1] = hwnd;
+    }
+    if (fields != expected) return st::NOT_SUPPORTED;
+    const Window* w = window(hwnd);
+    if (!w || w->dead || w->destroying) return st::INVALID_HANDLE;
+    if (w->pid != static_cast<u32>(process().pid)) return st::ACCESS_DENIED;
+    auto sink = std::make_shared<InputSink>(w->hwnd, w->pid);
+    sink->grantable = 0x20003;
+    put_word(out, handles().insert(sink, sink->grantable));
+    return st::SUCCESS;
+}
+
+NTSYS(NtQueryCompositionInputSinkLuid) {
+    HandleEntry e;
+    if (!handles().entry(c.arg(0), e)) return st::INVALID_HANDLE;
+    auto sink = as<InputSink>(e.obj);
+    if (!sink || e.obj->type != pn::ObjType::Composition) return st::OBJECT_TYPE_MISMATCH;
+    if (!(e.access & 1)) return st::ACCESS_DENIED;
+    const u64 out = c.arg(1);
+    if (!AddressSpace::get().writable(out, sizeof(u64))) return st::ACCESS_VIOLATION;
+    std::memcpy(gp<void>(out), &sink->luid, sizeof(sink->luid));
     return st::SUCCESS;
 }
 
 // NtDCompositionSetChannelConnectionId(channel, ...): associates a composition channel with a connection id.
 NTSYS(NtDCompositionSetChannelConnectionId) {
     return object_as<Channel>(c.arg(0)) ? st::SUCCESS : st::INVALID_HANDLE;
-}
-
-// NtQueryCompositionInputSinkLuid(sink, LUID* out, ...): returns the adapter LUID used for composition.
-NTSYS(NtQueryCompositionInputSinkLuid) {
-    if (!c.arg(1)) return st::INVALID_PARAMETER;
-    *gp<u32>(c.arg(1)) = gpu_enabled() ? gpu_luid_low() : 0x9A5E;
-    *gp<u32>(c.arg(1) + 4) = gpu_luid_high();
-    return st::SUCCESS;
 }
 
 // NtCompositionSetDropTarget(sink, ...): registers a drop target on a composition input sink.
