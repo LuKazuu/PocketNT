@@ -194,7 +194,7 @@ version where there is one: it starts faster and needs less memory.
 | [MetaTrader 5](https://www.metatrader5.com/) | its installer | installs; charts and lists, with scroll bars since 0.2.11. We did not sign in; a user did, and orders on a demo account work ([#1033](https://github.com/everettjf/PocketNT/issues/1033)) |
 | [PotPlayer](https://potplayer.daum.net/) | the 64-bit installer | plays video in the right colours, since 0.2.11 |
 | [ShareX](https://getsharex.com/) 22.5.0 | the portable x64 zip | captures a region of the screen, since 0.2.11 |
-| Tinycorder 1.5.1 | the portable x64 zip | records the screen into an MP4 file, from 0.6.5 on. Of 30 pictures a second about half were left out |
+| [Tinycorder](https://github.com/25Dark25/Tinycorder) 1.5.1 | the portable x64 zip | records the screen into an MP4 file, from 0.6.5 on. Of 30 pictures a second about half were left out |
 | [WinRust](https://github.com/HuhDept/WinRust) 0.9.1 | its installer | a desktop of its own: taskbar, Start and file manager work. Its file search **does not get installed**: it needs the Task Scheduler |
 
 ## For x86 (32-bit)
