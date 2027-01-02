@@ -74,6 +74,24 @@ static bool connect_pins(IGraphBuilder* graph, IPin* out, IPin* in) {
     return ok;
 }
 
+static void log_graph_filters(IGraphBuilder* graph) {
+    IEnumFilters* filters = nullptr;
+    if (!graph || FAILED(graph->EnumFilters(&filters)) || !filters) return;
+    IBaseFilter* filter = nullptr;
+    while (filters->Next(1, &filter, nullptr) == S_OK) {
+        FILTER_INFO info = {};
+        if (SUCCEEDED(filter->QueryFilterInfo(&info))) {
+            CLSID id = {};
+            filter->GetClassID(&id);
+            fprintf(stderr, "mpeg filter: %ls %08lx-%04x\n", info.achName,
+                    static_cast<unsigned long>(id.Data1), id.Data2);
+            if (info.pGraph) info.pGraph->Release();
+        }
+        filter->Release();
+    }
+    filters->Release();
+}
+
 static bool decode_one_second() {
     IGraphBuilder* graph = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FilterGraph, nullptr, CLSCTX_INPROC_SERVER, IID_IGraphBuilder,
@@ -83,6 +101,7 @@ static bool decode_one_second() {
     IBaseFilter* source = nullptr;
     IBaseFilter* splitter = nullptr;
     IBaseFilter* decoder = nullptr;
+    IBaseFilter* renderer = nullptr;
     IMediaControl* control = nullptr;
     IMediaEvent* events = nullptr;
     HRESULT render_hr = E_FAIL;
@@ -108,12 +127,19 @@ static bool decode_one_second() {
                           find_pin(decoder, PINDIR_INPUT, &MEDIATYPE_Video));
     }
     if (ok) {
-        // Render the decoder's video with the graph's default renderer, which
-        // sets up its window. The old Sample Grabber only takes VIDEOINFOHEADER,
-        // while the DTV decoder's output is VIDEOINFOHEADER2.
-        IPin* output = find_pin(decoder, PINDIR_OUTPUT, &MEDIATYPE_Video);
-        render_hr = output ? graph->Render(output) : E_FAIL;
-        if (output) output->Release();
+        // Add the renderer that GraphBuilder::Render uses here (VMR-7) and
+        // connect it directly. Render's intelligent-connect search can try a
+        // filter that is already upstream and return VFW_E_CIRCULAR_GRAPH.
+        render_hr = CoCreateInstance(CLSID_VideoMixingRenderer, nullptr, CLSCTX_INPROC_SERVER, IID_IBaseFilter,
+                                     reinterpret_cast<void**>(&renderer));
+        if (SUCCEEDED(render_hr)) render_hr = graph->AddFilter(renderer, L"Video Renderer");
+        if (SUCCEEDED(render_hr)) {
+            IPin* output = find_pin(decoder, PINDIR_OUTPUT, &MEDIATYPE_Video);
+            IPin* input = find_pin(renderer, PINDIR_INPUT, nullptr);
+            render_hr = output && input ? graph->Connect(output, input) : E_FAIL;
+            if (output) output->Release();
+            if (input) input->Release();
+        }
         ok = SUCCEEDED(render_hr);
     }
     if (ok) {
@@ -160,18 +186,22 @@ static bool decode_one_second() {
         control->Stop();
     }
 
+    const bool frames = ok && (drawn > 0 || not_dropped > 0);
+    if (!frames) {
+        fprintf(stderr, "mpeg diagnostic: render %08lx, run %08lx, wait %08lx, event %ld, drawn %d, not dropped %ld\n",
+                static_cast<unsigned long>(render_hr), static_cast<unsigned long>(run_hr),
+                static_cast<unsigned long>(wait_hr), event_code, drawn, not_dropped);
+        log_graph_filters(graph);
+    }
+
     if (control) control->Release();
     if (events) events->Release();
+    if (renderer) renderer->Release();
     if (decoder) decoder->Release();
     if (splitter) splitter->Release();
     if (source) source->Release();
     if (graph) graph->Release();
 
-    const bool frames = ok && (drawn > 0 || not_dropped > 0);
-    if (!frames)
-        fprintf(stderr, "mpeg diagnostic: render %08lx, run %08lx, wait %08lx, event %ld, drawn %d, not dropped %ld\n",
-                static_cast<unsigned long>(render_hr), static_cast<unsigned long>(run_hr),
-                static_cast<unsigned long>(wait_hr), event_code, drawn, not_dropped);
     return frames;
 }
 
