@@ -132,6 +132,7 @@ void track_button(Call& c, Window* w, u32 hit) {
     if (q.capture == h) change_capture(c, q, 0);
     if (!window(h)) return;
     w->pressed = 0;
+    if (done) w->hovered = 0;
     draw_frame(w);
     if (!done) return;
     i32 x, y;

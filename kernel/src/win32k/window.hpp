@@ -101,6 +101,7 @@ struct Window {
     bool bar_asked = false;    // it is painting it
     bool dark_bars = false;    // scroll bars, see match_scroll_bars
     u8 pressed = 0;            // the caption button that is held down, as a hit test code
+    u8 hovered = 0;            // the caption button under the pointer, as a hit test code
     // DwmExtendFrameIntoClientArea: how far the frame shows through the client area where the program
     // left it transparent. Negative: everywhere.
     bool glass = false;

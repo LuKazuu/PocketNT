@@ -687,6 +687,45 @@ void character(u32 ch) {
 
 }  // namespace
 
+static u64 g_nc_hover_hwnd = 0;
+
+static void clear_caption_hover() {
+    if (!g_nc_hover_hwnd) return;
+    if (Window* old = window(g_nc_hover_hwnd); old && old->hovered) {
+        old->hovered = 0;
+        if (!old->dead && !old->destroying && old->visible()) draw_frame(old);
+    }
+    g_nc_hover_hwnd = 0;
+}
+
+static void update_caption_hover(i32 x, i32 y, Window* now) {
+    Window* top = now ? now->top() : nullptr;
+    u8 hit = 0;
+    if (top && !top->dead && !top->destroying && top->visible() && !top->server_proc && !top->pressed && enabled(top)) {
+        const u32 s = top->style();
+        const Rect& cl = top->client();
+        const bool in_client = x >= cl.left && x < cl.right && y >= cl.top && y < cl.bottom;
+        if ((s & (WS_CAPTION | WS_SYSMENU)) == (WS_CAPTION | WS_SYSMENU) && (top->glass || !in_client)) {
+            for (u32 b : {20u, 9u, 8u}) {
+                if (b == 9 && !(s & WS_MAXIMIZEBOX) && !(s & WS_MINIMIZE)) continue;
+                if (b == 8 && !(s & WS_MINIMIZEBOX)) continue;
+                const Rect r = button_rect(top, b);
+                if (!r.empty() && x >= r.left && x < r.right && y >= top->rect().top && y < r.bottom) {
+                    hit = static_cast<u8>(b);
+                    break;
+                }
+            }
+        }
+    }
+    const u64 next_hwnd = hit ? top->hwnd : 0;
+    if (g_nc_hover_hwnd && g_nc_hover_hwnd != next_hwnd) clear_caption_hover();
+    if (top && top->hovered != hit) {
+        top->hovered = hit;
+        draw_frame(top);
+    }
+    g_nc_hover_hwnd = next_hwnd;
+}
+
 void check_leave(i32 x, i32 y, Window* now) {
     Input& in = input_state();
     u64 h = now ? now->hwnd : 0;
@@ -705,6 +744,7 @@ void check_leave(i32 x, i32 y, Window* now) {
         }
     }
     in.over = h;
+    update_caption_hover(x, y, now);
 }
 
 // The window at the mouse gets a WM_MOUSEMOVE though the user has not moved it.
@@ -765,6 +805,7 @@ void pointer(i32 x, i32 y, u32 buttons, const i32* moved, u64 counter) {
     Window* cap = window(in.capture);
     Window* w = cap ? cap : over;
     if (!cap) check_leave(in.x, in.y, over), in.under = in.over;
+    else clear_caption_hover();
     if (over && over->server_proc) {  // a menu follows the finger
         in.touch_x = in.x;
         in.touch_y = in.y;
