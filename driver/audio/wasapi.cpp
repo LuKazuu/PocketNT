@@ -65,6 +65,19 @@ DeviceForSettings : public IUnknown {
 };
 __CRT_UUID_DECL(DeviceForSettings, 0x4AD09240, 0x33FE, 0x47F1, 0xB2, 0x28, 0x2A, 0xB7, 0xE8, 0x00, 0xE5, 0x64)
 
+// Undocumented PnP enumerator queried by dmusic.dll on MMDeviceEnumerator without checking HRESULT or pointer.
+MIDL_INTERFACE("3E52272F-3C89-45F8-BE26-CB3B91AB42A0")
+IMMDeviceEnumeratorPrivate : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE EnumDevnodes(const GUID* arg0, void** out) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnumDeviceInterfaces(REFGUID category, IMMDeviceCollection** out) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetDeviceInterfaceFromPnpId(LPCWSTR pnp_id, void** out) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RegisterPnpHandleNotificationCallback(void* arg0, void* arg1) = 0;
+    virtual HRESULT STDMETHODCALLTYPE UnregisterPnpHandleNotificationCallback(void* arg0, void* arg1) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetDevnodeFromDeviceInstanceId(LPCWSTR instance_id, void** out) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnumDeviceInterfaces2(REFGUID category, DWORD flags, void** out) = 0;
+};
+__CRT_UUID_DECL(IMMDeviceEnumeratorPrivate, 0x3E52272F, 0x3C89, 0x45F8, 0xBE, 0x26, 0xCB, 0x3B, 0x91, 0xAB, 0x42, 0xA0)
+
 std::atomic<LONG> g_objects{0};
 
 namespace {
@@ -1087,8 +1100,12 @@ struct Collection final : Object<IMMDeviceCollection> {
     std::vector<bool> devices;  // whether each records
 };
 
-struct Enumerator final : Object<IMMDeviceEnumerator> {
-    void* find(REFIID id) override { return IsEqualIID(id, __uuidof(IMMDeviceEnumerator)) ? static_cast<IMMDeviceEnumerator*>(this) : nullptr; }
+struct Enumerator final : Object<IMMDeviceEnumerator, IMMDeviceEnumeratorPrivate> {
+    void* find(REFIID id) override {
+        if (IsEqualIID(id, __uuidof(IMMDeviceEnumerator))) return static_cast<IMMDeviceEnumerator*>(this);
+        if (IsEqualIID(id, __uuidof(IMMDeviceEnumeratorPrivate))) return static_cast<IMMDeviceEnumeratorPrivate*>(this);
+        return nullptr;
+    }
     HRESULT STDMETHODCALLTYPE EnumAudioEndpoints(EDataFlow flow, DWORD states, IMMDeviceCollection** out) override {
         if (!out) return E_POINTER;
         *out = nullptr;
@@ -1120,6 +1137,39 @@ struct Enumerator final : Object<IMMDeviceEnumerator> {
     // The devices never change; what Android plays on is Android's business.
     HRESULT STDMETHODCALLTYPE RegisterEndpointNotificationCallback(IMMNotificationClient* c) override { return c ? S_OK : E_POINTER; }
     HRESULT STDMETHODCALLTYPE UnregisterEndpointNotificationCallback(IMMNotificationClient* c) override { return c ? S_OK : E_POINTER; }
+    HRESULT STDMETHODCALLTYPE EnumDevnodes(const GUID* arg0, void** out) override {
+        if (out) *out = nullptr;
+        if (!arg0 || !out) return E_POINTER;
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE EnumDeviceInterfaces(REFGUID category, IMMDeviceCollection** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (IsEqualGUID(category, kNoGuid)) return E_INVALIDARG;
+        *out = new Collection;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetDeviceInterfaceFromPnpId(LPCWSTR pnp_id, void** out) override {
+        if (out) *out = nullptr;
+        if (!pnp_id || !out) return E_POINTER;
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE RegisterPnpHandleNotificationCallback(void* arg0, void* arg1) override {
+        return (!arg0 || !arg1) ? E_POINTER : E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE UnregisterPnpHandleNotificationCallback(void* arg0, void* arg1) override {
+        return (!arg0 || !arg1) ? E_POINTER : E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE GetDevnodeFromDeviceInstanceId(LPCWSTR instance_id, void** out) override {
+        if (out) *out = nullptr;
+        if (!instance_id || !out) return E_POINTER;
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE EnumDeviceInterfaces2(REFGUID, DWORD, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        return E_NOTIMPL;
+    }
 };
 
 struct Factory final : Object<IClassFactory> {
