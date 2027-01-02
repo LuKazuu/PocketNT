@@ -43,7 +43,7 @@ if [ "${NO_BUILD:-0}" != 1 ]; then
     adb push -q build/android/{pocketnt,pntgpu,pntvk,pntvideo,pntsound} "$PNT_DIR/"
 fi
 adb shell "mkdir -p $PNT_DIR/rootfs/t"
-adb push -q tests/guest/*.cmd tests/guest/*.vbs tests/guest/*.cs "$PNT_DIR/rootfs/t/"
+adb push -q tests/guest/*.cmd tests/guest/*.vbs tests/guest/*.cs tests/guest/*.mpg "$PNT_DIR/rootfs/t/"
 adb shell "TZ=UTC touch -t 202601150000 $PNT_DIR/rootfs/t/_helper.cmd"
 # Programs in tests/guest/src are built with zig, which has the Windows headers and libraries.
 if command -v zig >/dev/null; then
