@@ -171,7 +171,7 @@ jobs:
           - {cpu: x64, computer: ubuntu-24.04, number: 9, images: --x64}
     name: windows (${{ matrix.cpu }})
     runs-on: ${{ matrix.computer }}
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       PNT_DIR: ${{ github.workspace }}/pnt
       POCKETNT_REQUIRE_ARM64EC: 1

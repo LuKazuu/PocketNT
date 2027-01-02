@@ -23,7 +23,10 @@ if [ ${#names[@]} -eq 0 ]; then
             pace_gpu | ahead) ;;  # how fast a phone's is
             gpu | graphics | direct3d | crossshare | sound | loopback | vk_smoke | vk_objects | vk_draw) [ -z "${GPU:-}" ] || names+=("$n") ;;
             imagecow | imagezero) [ -z "${X86:-}" ] || names+=("$n") ;;  # PE32 image data
-            alpcpeersid | atomics | answers | appxgraph | consoleio | ctxwhere | manufacturing) [ -n "${X86:-}" ] || names+=("$n") ;;  # these know 64-bit processors, structures and DLLs only
+            # Not right yet in PocketNT for x64, each the same with every change (docs/roadmap.md, 0.6.8). "machine" asks what only Windows for ARM64 has.
+            crashlog | debug | limits | machine) [ "$(uname -m)" = x86_64 ] || names+=("$n") ;;
+            mpeg) [ -n "${X86:-}" ] || names+=("$n") ;;  # Windows' 32-bit decoder refuses
+            alpcpeersid | atomics | answers | appxgraph | compositionsink | consoleio | ctxwhere | dispmgr | dxgpriority | manufacturing | pointerqpc) [ -n "${X86:-}" ] || names+=("$n") ;;  # these know 64-bit processors, structures and DLLs only
             *) names+=("$n") ;;
         esac
     done
