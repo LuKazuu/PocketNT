@@ -322,7 +322,7 @@ Windows' audio services do not run, as they need a sound card's driver. But some
 settings (`mmsys.cpl`) go no further without. So `Audiosrv` and `AudioEndpointBuilder` are `pntaudio.dll` too (`driver/audio/service.cpp`): they say
 that they run, and do nothing. They share the process of `NSI`, which always runs.
 
-Each device has its own sessions, and who asks to hear of one is told of its volume and when it starts or stops; the sessions of other processes are not seen.
+Each device has its own sessions, and who asks to hear of one is told of its volume and when it starts or stops. The list of sessions has those of other programs that play, too, with their volume and mute, which is what Windows' volume mixer shows; those that record are not told of.
 Windows' canceller of echoes (`mfwmaaec.dll`, the one that records by itself) works on top of this.
 
 ## Graphics
