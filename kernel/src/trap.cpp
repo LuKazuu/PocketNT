@@ -399,6 +399,7 @@ void stop_other_threads() {
         std::lock_guard lk(wait_mutex());
         th->exit_status = process().exit_status;
         th->exited = true;
+        ke::thread_exited(*th);
         wake_waiters();
     }
 }
@@ -538,6 +539,7 @@ void terminate_thread(const std::shared_ptr<Thread>& th, u32 status) {
     // It is in a system call that nothing ends. It stays there and never returns to its program.
     th->exit_status = status;
     th->exited = true;
+    ke::thread_exited(*th);
     wake_waiters();
     lk.unlock();
     ke::thread_ended(th->tid);
@@ -744,6 +746,7 @@ void run_initial_thread(Thread* th, const Context& ctx) {
         th->used = used;
         th->ended = std::max(shown_time_100ns(), used.created);  // a short one may begin after the time that is shown
         th->exited = true;
+        ke::thread_exited(*th);
         wake_waiters();
     }
     // Linux shows a process whose main thread has ended as dead, though the rest of it lives on:

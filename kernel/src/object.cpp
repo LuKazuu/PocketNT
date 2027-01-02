@@ -244,6 +244,22 @@ u32 Process::status() const {
     return cell->exit_status;
 }
 
+u32 Thread::status() const {
+    if (cell) {
+        ke::Guard g;
+        if (cell->state) return cell->exit_status;
+    }
+    if (remote && remote->signaled(nullptr)) return remote->status();
+    return exited ? exit_status : st::PENDING;
+}
+
+bool Thread::signaled(Thread*) const {
+    if (exited || (remote && remote->signaled(nullptr))) return true;
+    if (!cell) return false;
+    ke::Guard g;
+    return cell->state;
+}
+
 bool Event::get() const { return cell ? cell->state : local; }
 
 void Event::set(bool on) {

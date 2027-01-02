@@ -23,7 +23,7 @@ if [ ${#names[@]} -eq 0 ]; then
             pace_gpu | ahead) ;;  # how fast a phone's is
             gpu | graphics | direct3d | crossshare | sound | loopback | vk_smoke | vk_objects | vk_draw) [ -z "${GPU:-}" ] || names+=("$n") ;;
             imagecow) [ -z "${X86:-}" ] || names+=("$n") ;;  # PE32 image data
-            atomics | answers | consoleio | manufacturing) [ -n "${X86:-}" ] || names+=("$n") ;;  # these know 64-bit processors and structures only
+            atomics | answers | appxgraph | consoleio | ctxwhere | manufacturing) [ -n "${X86:-}" ] || names+=("$n") ;;  # these know 64-bit processors, structures and DLLs only
             *) names+=("$n") ;;
         esac
     done
