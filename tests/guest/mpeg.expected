@@ -1,0 +1,6 @@
+DTV class is from pntmpeg: 1
+MPEG MFT class is from pntmpeg: 1
+legacy class redirects to DTV: 1
+legacy class instantiates: 00000000
+legacy class is DTV: 1
+exit code 0
