@@ -481,7 +481,7 @@ A release has four files. The app looks for the APK under exactly this name when
 
 The version is in `app/AndroidManifest.xml`, for all of them. Build everything again after it has changed, `macos/build_host.sh` too, which writes it into the
 Mac's app. Before the release each of them is installed once as a user would, and the phone is compared with the version before: start, memory, `scripts/bench.sh` and `gpu.exe -b`.
-From 0.6.5 on, a set of about 20 programs is compared with the version before, too, and volunteers try the version for a day; the rules are in [AGENTS.md](../AGENTS.md).
+From 0.6.5 on, a set of about 20 programs is compared with the version before, too; the rules are in [AGENTS.md](../AGENTS.md).
 
 ## How fast it is
 
