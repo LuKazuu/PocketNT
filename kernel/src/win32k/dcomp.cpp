@@ -44,7 +44,7 @@ enum : u32 {
     kAnimation = 2, kSurfaceRef = 41, kEffectGroup = 57, kRectangleClip = 126, kRotate = 135, kScale = 139,
     kSection = 156, kTranslate = 176, kVisual = 182,
     // Of Windows.UI.Composition, 26H2 only: the number there and 2000.
-    kColourBrush = 2022, kTransform = 2030, kFormula = 2058, kTracker = 2088, kBinding = 2089, kNineGrid = 2111, kProperties = 2122,
+    kColourBrush = 2022, kBrushTransform = 2029, kTransform = 2030, kFormula = 2058, kTracker = 2088, kBinding = 2089, kNineGrid = 2111, kProperties = 2122,
     kSprite = 2164, kSurfaceBrush = 2167,
 };
 // 26H2 has other numbers for some of the types, and the same for properties and commands.
@@ -83,7 +83,7 @@ namespace clip { enum : u32 { Left = 5, Top = 6, Right = 7, Bottom = 8, Insets =
 // part of it that has changed). It is shown as large as it is, or as the sprite: exactly, inside of it or around it; what is left
 // over is shared out by the two alignments.
 namespace sprite { enum : u32 { Brush = 52 }; }
-namespace brush { enum : u32 { Surface = 0, Part = 1, AlignX = 3, AlignY = 4, Stretch = 5 }; }
+namespace brush { enum : u32 { Surface = 0, Part = 1, AlignX = 3, AlignY = 4, Stretch = 5, Transform = 7 }; }
 enum : i64 { kNone, kFill, kUniform, kUniformToFill };
 constexpr i64 kInvert = 1;  // a visual's mode
 namespace colour { enum : u32 { Rgba = 0 }; }
@@ -900,7 +900,18 @@ void paint(Canvas& cv, const Resource& b, float w, float h, const Matrix& m, con
     case kUniformToFill: x = y = std::max(x, y); break;
     }
     const float left = (w - pw * x) * cv.of(b, brush::AlignX, .5f), top = (h - ph * y) * cv.of(b, brush::AlignY, .5f);
-    draw(part, {left, top, left + pw * x, top + ph * y});
+    const Box to{left, top, left + pw * x, top + ph * y};
+    // A surface brush transforms the stretched and aligned image in sprite space. The sprite's clip does not move.
+    Matrix into = m;
+    if (auto t = of.ref(brush::Transform); t && t->type == kBrushTransform) {
+        Matrix local;
+        if (t->vector(7, local)) {
+            into = local.then(m);
+            const Box extent = moved(to, into);
+            if (!std::isfinite(extent.l) || !std::isfinite(extent.t) || !std::isfinite(extent.r) || !std::isfinite(extent.b)) return;
+        }
+    }
+    surface(cv, *s, part, to, into, clip, opacity);
 }
 
 constexpr Box kAll{-1e6f, -1e6f, 1e6f, 1e6f};

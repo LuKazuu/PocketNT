@@ -293,7 +293,7 @@ struct Owner : IUnknown {  // of a tracker: it is told where that is
     }
 };
 
-static int compositor() {
+static int compositor(bool brush_matrix = false) {
     HWND h = make("Windows.UI.Composition");
     struct Options { DWORD size, thread, apartment; };
     HMODULE base = LoadLibraryA("combase.dll");
@@ -396,6 +396,36 @@ static int compositor() {
         }
         return status == 1 ? "complete" : "not heard of";
     };
+    if (brush_matrix) {
+        const GUID brush2 = {0xd27174d5, 0x64f5, 0x4692, {0x9d, 0xc7, 0x71, 0xb6, 0x1d, 0x7e, 0x58, 0x80}};
+        place(sprite(colour({255,255,255,255}), all), 218, 70, 86);
+        void* b = picture(drawn, 0);  // center a 40x20 texture at (10,20) in a 60x60 sprite
+        place(sprite(b, all), 225, 80);
+        HDC screen = GetDC(0);
+        POINT origin{225, 80};
+        ClientToScreen(h, &origin);
+        const auto at = [&](int x, int y) { return GetPixel(screen, origin.x + x, origin.y + y); };
+        constexpr COLORREF red = RGB(255,0,0), green = RGB(0,255,0), blue = RGB(0,0,255), white = RGB(255,255,255);
+        bool ok = true;
+        auto sample = [&](const char* name, D2D1_MATRIX_3X2_F matrix, auto matches) {
+            HRESULT hr = call(as(b, brush2), 19, matrix);  // ICompositionSurfaceBrush2::put_TransformMatrix
+            bool pass = SUCCEEDED(hr) && !strcmp(commit(), "complete") && matches();
+            printf("%s: %s\n", name, pass ? "PASS" : "FAIL");
+            ok &= pass;
+        };
+        const auto identity = [&] { return at(15,28) == red && at(35,28) == green && at(47,28) == blue && at(55,28) == white; };
+        sample("identity", {1,0,0,1,0,0}, identity);
+        sample("scale and translate", {2,0,0,.5f,-10,15}, [&] {
+            return at(15,28) == red && at(48,28) == green && at(55,28) == green && at(63,28) == white && at(15,22) == white;
+        });
+        sample("quarter turn", {0,1,-1,0,60,0}, [&] {
+            return at(30,15) == red && at(30,30) == green && at(30,47) == blue && at(15,30) == white;
+        });
+        sample("identity again", {1,0,0,1,0,0}, identity);
+        ReleaseDC(0, screen);
+        DestroyWindow(h);
+        return !ok;
+    }
     printf("  the commit is %s\n", commit());
     HDC screen = GetDC(0);  // it is over the window, not in it
     POINT o = {};
@@ -504,12 +534,14 @@ static int compositor() {
     return 0;
 }
 
-int main(int argc, char**) {
-    if (argc > 1) g_driver = D3D_DRIVER_TYPE_HARDWARE;
+int main(int argc, char** argv) {
+    const bool brush_matrix = argc == 2 && !strcmp(argv[1], "--brush-matrix");
+    if (argc > 1 && !brush_matrix) g_driver = D3D_DRIVER_TYPE_HARDWARE;
     setvbuf(stdout, 0, _IONBF, 0);
     WNDCLASSA wc = {};
     wc.lpfnWndProc = DefWindowProcA;
     wc.lpszClassName = "graphics";
     RegisterClassA(&wc);
+    if (brush_matrix) return compositor(true);
     return direct3d(DXGI_SWAP_EFFECT_DISCARD) || direct3d(DXGI_SWAP_EFFECT_FLIP_DISCARD) || direct3d(DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL) || direct2d() || composition() || compositor();
 }
