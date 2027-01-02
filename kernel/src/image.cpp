@@ -593,6 +593,10 @@ void note_use(const std::string& name, time_t made) {
     }
 }
 
+// Those of 64 bits, and libraries of .NET for any processor: these have a 32-bit header and no machine code but a jump, so that hardly
+// a page of theirs depends on the address. They are made for the one they ask for, as they have to be in the low 4 GB.
+bool can_be_shared(const ImageInfo& img) { return img.wide || (img.il_only && !img.prefers_x86); }
+
 // The next address for an image, for good: they do not overlap until all have been given out.
 u64 new_base(u64 size) {
     int fd = ::open((g_images + "/next").c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
@@ -621,7 +625,7 @@ u32 size_in_origin(const ImageInfo& img) {
 int make_shared_image(const Section& sec, const std::string& name, Origin& o) {
     const ImageInfo& img = sec.img;
     const u64 size = align_up(img.size_of_image, kPage);
-    const bool moves = img.reloc_rva && img.reloc_size;
+    const bool moves = img.wide && img.reloc_rva && img.reloc_size;
     o.image_size = size_in_origin(img);
     void* p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (p == MAP_FAILED) return -1;
@@ -667,11 +671,11 @@ int make_shared_image(const Section& sec, const std::string& name, Origin& o) {
 }
 
 int shared_image(const Section& sec, Origin& o) {
-    if (g_images.empty() || !sec.img.wide || sec.img.size_of_image < kPage) return -1;
+    if (g_images.empty() || !can_be_shared(sec.img) || sec.img.size_of_image < kPage) return -1;
     bool installed = false;
     for (auto& d : g_installed) installed |= sec.host_path.compare(0, d.size(), d) == 0;
     if (!installed || !origin_of(sec.fd, sec.host_path, o)) return -1;
-    const std::string name = shared_name(sec.host_path);
+    const std::string name = shared_name(sec.host_path, ec_view() && sec.img.wide);
     int fd = ::open(name.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd >= 0) {
         Origin there;
@@ -814,7 +818,7 @@ void images_init(const std::string& root, bool tidy) {
 static NTSTATUS map_image_impl(const std::shared_ptr<Section>& sec, u64& base, u64 zero_bits) {
     const ImageInfo& img = sec->img;
     // A 32-bit program that looks into a 64-bit file has to get it where its pointers reach.
-    const u64 below = img.wide ? zero_bits : 0;
+    const u64 below = img.wide ? zero_bits : 0xFFFFFFFF;
     Origin o;
     if (int fd = shared_image(*sec, o); fd >= 0) {
         NTSTATUS s = map_shared_image(sec, fd, o.base, base, below);
@@ -845,7 +849,7 @@ static NTSTATUS map_image_impl(const std::shared_ptr<Section>& sec, u64& base, u
         if (base) return s;  // caller asked for a fixed address
         if (!img.reloc_rva && !(img.dll_characteristics & 0x40) && !img.il_alone) return st::CONFLICTING_ADDRESSES;
         at = 0;
-        s = as.map_view(at, img.size_of_image, MEM_IMAGE, PAGE_READWRITE, -1, 0, false, sec, img.x86() ? 0x7FFFFFFF : img.wide ? below : 0xFFFFFFFF, 0, behind);
+        s = as.map_view(at, img.size_of_image, MEM_IMAGE, PAGE_READWRITE, -1, 0, false, sec, img.x86() ? 0x7FFFFFFF : below, 0, behind);
         if (!nt_success(s)) return s;
     }
     if (apart) {
