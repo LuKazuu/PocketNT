@@ -1430,30 +1430,31 @@ NTSYS(NtUserLayoutCompleted) {
     return 1;
 }
 
-// Windows 11 desktop XAML supplies a 0x128-byte descriptor with three
-// { kind = 2, HWND } entries targeting the same window. Other endpoint
-// forms need their own validation: successful creation is not input routing.
+// Windows 11 desktop XAML supplies a 0x128-byte descriptor with three { kind = 2, HWND } entries targeting the same window: that
+// window is looked at. There are other forms, such as the one in 32-bit programs, where DirectComposition asks for a sink with
+// each target. Their window is not known, and they get a sink as well, or nothing that is composed would be seen.
 NTSYS(NtCreateCompositionInputSink) {
     auto& vm = AddressSpace::get();
     const u64 desc = c.arg(0), out = c.arg(1);
-    if (!vm.readable(desc, sizeof(u32)) || !vm.writable(out, programs_own(out) ? 4 : 8))
-        return st::ACCESS_VIOLATION;
-    std::array<u64, 0x128 / sizeof(u64)> fields{};
-    if (*gp<u32>(desc) != sizeof(fields)) return st::NOT_SUPPORTED;
-    if (!vm.readable(desc, sizeof(fields))) return st::ACCESS_VIOLATION;
-    std::memcpy(fields.data(), gp<void>(desc), sizeof(fields));
-    const u64 hwnd = fields[0x10 / 8];
-    std::array<u64, 0x128 / sizeof(u64)> expected{};
-    expected[0] = sizeof(expected);
-    for (unsigned offset : {0x08u, 0x78u, 0xb0u}) {
-        expected[offset / 8] = 2;
-        expected[offset / 8 + 1] = hwnd;
+    if (!vm.readable(desc, sizeof(u32)) || !vm.writable(out, programs_own(out) ? 4 : 8)) return st::ACCESS_VIOLATION;
+    std::array<u64, 0x128 / sizeof(u64)> fields{}, expected{};
+    u64 hwnd = 0;
+    if (*gp<u32>(desc) == sizeof(fields)) {
+        if (!vm.readable(desc, sizeof(fields))) return st::ACCESS_VIOLATION;
+        std::memcpy(fields.data(), gp<void>(desc), sizeof(fields));
+        expected[0] = sizeof(expected);
+        for (unsigned offset : {0x08u, 0x78u, 0xb0u}) {
+            expected[offset / 8] = 2;
+            expected[offset / 8 + 1] = fields[0x10 / 8];
+        }
+        if (fields == expected) {
+            const Window* w = window(fields[0x10 / 8]);
+            if (!w || w->dead || w->destroying) return st::INVALID_HANDLE;
+            if (w->pid != static_cast<u32>(process().pid)) return st::ACCESS_DENIED;
+            hwnd = w->hwnd;
+        }
     }
-    if (fields != expected) return st::NOT_SUPPORTED;
-    const Window* w = window(hwnd);
-    if (!w || w->dead || w->destroying) return st::INVALID_HANDLE;
-    if (w->pid != static_cast<u32>(process().pid)) return st::ACCESS_DENIED;
-    auto sink = std::make_shared<InputSink>(w->hwnd, w->pid);
+    auto sink = std::make_shared<InputSink>(hwnd, static_cast<u32>(process().pid));
     sink->grantable = 0x20003;
     put_word(out, handles().insert(sink, sink->grantable));
     return st::SUCCESS;
