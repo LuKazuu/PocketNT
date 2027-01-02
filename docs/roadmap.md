@@ -452,8 +452,10 @@ One program after the other, those first that several people reported, ARM64 ver
 - SQL Server 2019's setup ends ([#1651](https://github.com/everettjf/PocketNT/issues/1651)), and DSSAT ([#1643](https://github.com/everettjf/PocketNT/issues/1643)).
 - After Steam is installed, the Control Panel says that a token does not exist, until Windows is started again ([#1649](https://github.com/everettjf/PocketNT/issues/1649)).
 - The *Compatibility* page of a program's properties has two boxes that do nothing ([#1315](https://github.com/everettjf/PocketNT/issues/1315)).
-- What is typed is sometimes lost in a terminal ([#417](https://github.com/everettjf/PocketNT/issues/417)), and texts overlap in QQ Music ([#1123](https://github.com/everettjf/PocketNT/issues/1123)).
+- What is typed is sometimes lost in a terminal ([#417](https://github.com/everettjf/PocketNT/issues/417)), with a hardware keyboard and mostly in an SSH session, and texts overlap in QQ Music ([#1123](https://github.com/everettjf/PocketNT/issues/1123)).
 - OBS Studio's virtual camera is not seen by Chrome (from Discord).
+- The desktop's own panels ([#1667](https://github.com/everettjf/PocketNT/issues/1667)): Quick Settings, the taskbar's settings and the previews of windows open without the movement that Start has, and some
+  menus and windows have square corners.
 - Once in some 60 starts on a Pixel 6, Task Manager showed no window in `scripts/test_app.sh`. It could not be repeated, and there is no log of it.
 - Edge lags as it is dragged by its title bar with File Explorer beside it ([#1498](https://github.com/everettjf/PocketNT/issues/1498)).
 - The Network List Manager says that the phone is on the internet, and keeps the name "Identifying..." for its network. It also lists the loopback interface, which Windows does not.
