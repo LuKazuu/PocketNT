@@ -742,6 +742,9 @@ void look_under_mouse() {
     tell_of_mouse(w);
 }
 
+// Of the mouse event that is being told: what GetMessageExtraInfo says of its messages.
+static thread_local u64 g_extra;
+
 namespace {
 
 void pointer(i32 x, i32 y, u32 buttons, const i32* moved = nullptr) {
@@ -776,9 +779,11 @@ void pointer(i32 x, i32 y, u32 buttons, const i32* moved = nullptr) {
             m.x = in.x;
             m.y = in.y;
             m.wParam = mouse_keys();
+            m.extra = g_extra;
             return;
         }
         q.input.push_back(Msg{w->hwnd, msg, mouse_keys() | which << 16, 0, static_cast<u32>(now_ms()), in.x, in.y, true});
+        q.input.back().extra = g_extra;
         q.notify(msg == 0x200 ? 0x2 : 0x4);
     };
     // Its message, or the one for both at the side and which of them it is; VK_LBUTTON and the others; RI_MOUSE_LEFT_BUTTON_DOWN and the others,
@@ -826,7 +831,8 @@ bool hook_mouse(LlMouse m, const Injected* by) {
     Queue* q = owner ? find_queue(owner) : nullptr;
     if (!q) return false;
     m.time = static_cast<u32>(now_ms());
-    if (by) m.flags = 1 /*LLMHF_INJECTED*/, m.extra = by->extra;
+    if (by) m.flags = 1 /*LLMHF_INJECTED*/;
+    m.extra = g_extra;
     if (by && by->call.th && static_cast<u32>(by->call.th->tid) == owner) {
         if (!call_ll_mouse_hooks(by->call, m)) deliver_mouse(m);
         return true;
@@ -849,6 +855,8 @@ void mouse_came(i32 x, i32 y, u32 buttons, const i32* moved, const Injected* by 
     Input& in = input_state();
     const u32 changed = buttons ^ in.told_buttons;
     in.told_buttons = buttons;
+    if (by) g_extra = by->extra;
+    struct Said { ~Said() { g_extra = 0; } } said;
     if (!ll_mouse_hook_owner()) return pointer(x, y, buttons, moved);
     LlMouse m;
     m.to_x = m.x = x, m.to_y = m.y = y;
@@ -883,11 +891,24 @@ void input_came() { *gp<u32>(server_info() + srv::dwLastInput) = tick_count(); }
 void deliver_mouse(const LlMouse& m) {
     Input& in = input_state();
     static constexpr i32 kStays[2] = {};
+    g_extra = m.extra;
+    struct Said { ~Said() { g_extra = 0; } } said;
     if (m.msg == 0x200) return pointer(m.to_x, m.to_y, in.buttons, m.relative ? m.by : nullptr);
     if (m.msg == 0x20A || m.msg == 0x20E) return wheel(static_cast<i16>(m.data >> 16), m.msg == 0x20E);
     const u32 bit = m.msg < 0x204 ? 1 : m.msg < 0x207 ? 2 : m.msg < 0x20A ? 4 : m.data >> 16 == 1 ? 8 : 16;
     const bool down = m.msg == 0x201 || m.msg == 0x204 || m.msg == 0x207 || m.msg == 0x20B;
     pointer(in.said_x, in.said_y, down ? in.buttons | bit : in.buttons & ~bit, m.relative ? kStays : nullptr);
+}
+
+constexpr u64 kByTouch = 0xFF515780;  // MI_WP_SIGNATURE, and the bit that tells a finger from a pen
+void mouse_by_touch(i32 x, i32 y, u32 buttons) {
+    g_extra = kByTouch;
+    mouse_came(x, y, buttons, nullptr);
+}
+void wheel_by_touch(i32 delta, bool sideways) {
+    g_extra = kByTouch;
+    wheel_came(delta, sideways);
+    g_extra = 0;
 }
 
 void deliver_legacy_key(const LlKey& k) {
@@ -901,7 +922,7 @@ void input_line(const std::string& line) {
     if (line.size() < 2) return;
     const char* a = line.c_str() + 2;
     UserGuard g;
-    if (std::strchr("kctmwh", line[0])) input_came();
+    if (std::strchr("kctmwhu", line[0])) input_came();
     switch (line[0]) {
     case 'k': {
         unsigned vk = 0, down = 0, ch = 0;
@@ -936,6 +957,12 @@ void input_line(const std::string& line) {
         if (std::sscanf(a, "%d", &d) == 1) wheel_came(d, true);
         break;
     }
+    case 'u':
+        touch_line(a);
+        break;
+    case 'U':
+        touch_screen_line(a);
+        break;
     case 'm': {
         int x = 0, y = 0, by[2] = {};
         unsigned b = 0;
