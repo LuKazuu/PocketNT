@@ -177,7 +177,7 @@ static NTSTATUS query_remote_process(Process& p, u32 cls, u64 buf, u32 len, u32*
         case 0x14: return put_fixed<u32>(buf, len, ret, 32);
         case 0x1D: return put_fixed<u32>(buf, len, ret, 0);  // ProcessBreakOnTermination
         case 0x21: return put_fixed<u32>(buf, len, ret, 2);  // ProcessIoPriority: normal
-        case 0x22: return put_fixed<u32>(buf, len, ret, 0x0A);  // ProcessExecuteFlags: NX enabled, permanent
+        case 0x22: return put_fixed<u32>(buf, len, ret, execute_flags(p.image));  // ProcessExecuteFlags; a change stays in its own kernel
         case 0x27: return put_fixed<u32>(buf, len, ret, 5);  // ProcessPagePriority: normal
         case 0x31: return put_fixed<u64>(buf, len, ret, 0);  // ProcessConsoleHostProcess
         case 0x4B: return put_fixed<u32>(buf, len, ret, 0);  // ProcessSubsystemInformation: SubsystemInformationTypeWin32
@@ -334,7 +334,10 @@ NTSYS(NtQueryInformationProcess) {
         case 0x1B: return put_ustring_info(buf, len, ret, device_path(p.image_path));  // ProcessImageFileName
         case 0x1D: return put_fixed<u32>(buf, len, ret, 0);         // ProcessBreakOnTermination
         case 0x21: return put_fixed<u32>(buf, len, ret, 2);         // ProcessIoPriority: normal
-        case 0x22: return put_fixed<u32>(buf, len, ret, 0x0A);      // ProcessExecuteFlags: NX enabled, permanent
+        case 0x22: {  // ProcessExecuteFlags
+            const u32 changed = p.execute_flags;
+            return put_fixed<u32>(buf, len, ret, changed ? changed : execute_flags(p.image));
+        }
         case 0x24: return put_fixed<u32>(buf, len, ret, static_cast<u32>(p.pid * 0x9E3779B1u));  // ProcessCookie
         case 0x25: {  // ProcessImageInformation
             auto sec = AddressSpace::get().section_at(p.image_base);
@@ -447,6 +450,18 @@ NTSYS(NtSetInformationProcess) {
     if (c.arg32(1) == 0x0C) {  // ProcessDefaultHardErrorMode
         if (c.arg32(3) < 4) return st::INFO_LENGTH_MISMATCH;
         if (is_self_process(c.arg(0))) process().error_mode = *gp<u32>(c.arg(2));
+        return st::SUCCESS;
+    }
+    // ProcessExecuteFlags (SetProcessDEPPolicy): only a 32-bit process changes them, and only until they are permanent. What Windows
+    // does with a value, as measured: the bits that allow handlers outside the images stay, and without DISABLE the process has ENABLE.
+    if (c.arg32(1) == 0x22 && is_self_process(c.arg(0))) {
+        auto& p = process();
+        if (!runs_x86(p.image)) return st::INVALID_PARAMETER;
+        if (c.arg32(3) != 4) return st::INFO_LENGTH_MISMATCH;
+        if (!AddressSpace::get().readable(c.arg(2), 4)) return st::ACCESS_VIOLATION;
+        const u32 now = p.execute_flags ? p.execute_flags.load() : execute_flags(p.image), value = *gp<u32>(c.arg(2));
+        if (now & 8) return st::ACCESS_DENIED;
+        p.execute_flags = (now & 0x30) | (value & 0x0D) | (value & 1 ? 0 : 2);
         return st::SUCCESS;
     }
     if (c.arg32(1) == 0x1F) {  // ProcessDebugFlags: 1 if what it starts is debugged, too
