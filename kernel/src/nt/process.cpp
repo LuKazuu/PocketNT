@@ -489,14 +489,27 @@ static HostThread thread_usage(Thread& th, u64& ended) {
 // Run in the target process: a remote TEB and its WOW64 CPU area are not addresses in the caller.
 NTSTATUS wow64_thread_context(Thread& th, u8* out) {
     if (!g_wow) return st::NOT_SUPPORTED;
-    if (&th != t_self && cpu_x86_context(th, out)) return st::SUCCESS;
+    u32 flags;
+    std::memcpy(&flags, out, 4);
+    u32 where = CONTEXT_SERVICE_ACTIVE;
+    if (Context at; &th != t_self && flags & CONTEXT_EXCEPTION_REQUEST && nt_success(thread_context(th, at))) where = at.ContextFlags;
+    flags = context_flags(flags, where);
+    if (&th != t_self && cpu_x86_context(th, out)) {
+        std::memcpy(out, &flags, 4);
+        return st::SUCCESS;
+    }
     std::lock_guard lk(wait_mutex());
     if (th.exited || !th.teb) return st::THREAD_IS_TERMINATING;
     const u64 cpu = *gp<u64>(th.teb + 0x1488);  // TlsSlots[WOW64_TLS_CPURESERVED]
     if (!cpu || !AddressSpace::get().readable(cpu, 4 + kWow64ContextSize)) return st::NOT_SUPPORTED;
-    u32 flags;
-    std::memcpy(&flags, out, 4);
     std::memcpy(out, gp<void>(cpu + 4), kWow64ContextSize);
+#ifdef __aarch64__
+    // Preserve upstream's WOW64 service-state reporting in the target address space.
+    u32 eip;
+    std::memcpy(&eip, out + 0xB8, 4);
+    const u32 gate = *gp<u32>(th.teb + *gp<i32>(th.teb + 0x180C) + 0xC0);
+    if (&th != t_self && gate && eip - gate >= 16) flags &= ~CONTEXT_SERVICE_ACTIVE;
+#endif
     std::memcpy(out, &flags, 4);
     return st::SUCCESS;
 }
