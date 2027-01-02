@@ -196,9 +196,10 @@ struct Resource {
         return true;
     }
     // The same to write to, four at least.
-    float* numbers(u32 k) {
+    float* numbers(u32 k, u32 count = 4) {
         auto& b = buffers[k];
-        if (b.size() < 16) b.resize(16);
+        const size_t bytes = std::max(4u, count) * sizeof(float);
+        if (b.size() < bytes) b.resize(bytes);
         return reinterpret_cast<float*>(b.data());
     }
     // A property for a formula, however it is kept.
@@ -338,9 +339,9 @@ namespace op { enum : u32 {
     Vector = 4, Input = 9, Abs = 11, Negate, Add, Subtract, Multiply, Divide, Modulo, Min, Max, Clamp, Lerp = 24, Ceil = 41, Floor,
     Round, Root, Power, Square, If = 51, Equal = 53, Unequal, Less, AtMost, More, AtLeast, And, Or, Not, Vector2, Vector3, Vector4, Parts = 101 }; }
 
-// Up to four numbers. A truth is 1 or 0.
+// Scalars, vectors, or a row-major 4x4 transform. A truth is 1 or 0.
 struct Value {
-    float v[4]{};
+    float v[16]{};
     u32 n = 1;
 };
 
@@ -404,25 +405,35 @@ struct Formula {
                 if (!what) v.v[0] = p[1] & 0xFF ? 1 : 0;
                 at += v.n * 4;
                 s.push_back(v);
+            } else if (what == op::Multiply && s.size() >= 2 && s.back().n == 16 && s[s.size() - 2].n == 16) {
+                const Value b = s.back();
+                s.pop_back();
+                Value m{{}, 16};
+                for (int i = 0; i < 4; ++i)
+                    for (int j = 0; j < 4; ++j)
+                        for (int k = 0; k < 4; ++k)
+                            m.v[4 * i + j] += s.back().v[4 * i + k] * b.v[4 * k + j];
+                s.back() = m;
             } else if (what == op::Input) {
+                if (end - at < 4) return false;
                 auto in = r.buffers.find(formula::Inputs);
                 auto from = r.lists.find(formula::Sources);
                 if (in == r.buffers.end() || from == r.lists.end() || p[1] >= in->second.size() / 20) return false;
                 u32 q[5];  // {property, type: how many numbers:28 and what they are, 2, 0, whose}
                 std::memcpy(q, in->second.data() + p[1] * 20, 20);
-                if (q[4] >= from->second.size() || !from->second[q[4]] || q[1] >> 4 > 4) return false;
+                if (q[4] >= from->second.size() || !from->second[q[4]] || (q[1] >> 4 > 4 && q[1] != 0x109)) return false;
                 at += 4;
                 s.push_back({{}, q[1] >> 4});
                 from->second[q[4]]->tell(q[0], s.back().v, s.back().n);
             } else if (what == op::If) {  // {length of what counts if it is so, and if not}
-                if (s.empty() || p[1] > end - at - 8 || p[2] > end - at - 8 - p[1]) return false;
+                if (s.empty() || end - at < 8 || p[1] > end - at - 8 || p[2] > end - at - 8 - p[1]) return false;
                 const bool is = s.back().v[0];
                 s.pop_back();
                 at += 8;
                 if (!(is ? run(at, at + p[1]) : run(at + p[1], at + p[1] + p[2]))) return false;
                 at += p[1] + p[2];
             } else if (what == op::Parts) {
-                if (s.empty() || (p[2] & 0xFF) > 4) return false;
+                if (end - at < 12 || s.empty() || s.back().n > 4 || (p[2] & 0xFF) > 4) return false;
                 const Value v = s.back();
                 s.back().n = p[2] & 0xFF;
                 for (u32 i = 0; i < s.back().n; ++i) s.back().v[i] = v.v[part(p + 2, i)];
@@ -430,6 +441,8 @@ struct Formula {
             } else if (vector || n) {
                 if (s.size() < vector + n) return false;
                 const Value* v = &s[s.size() - vector - n];
+                for (u32 i = 0; i < vector + n; ++i)
+                    if (v[i].n > 4) return false;
                 Value out{{}, std::max(vector, 1u)};
                 for (u32 i = 0; i < n; ++i) out.n = std::max(out.n, v[i].n);
                 auto of = [&](u32 k, u32 i) { return k < n ? v[k].v[v[k].n == 1 ? 0 : i] : 0; };  // one number goes with each of several
@@ -455,8 +468,11 @@ bool count(const Resource& r) {
     const u32 k = u32(r.whole(formula::Property, 0)), type = u32(r.whole(formula::Type, 0));
     u32 parts[3];
     const bool some = r.vector(formula::Part, parts);
+    if (type == 0x11 && v.n != 1) return false;
     if (type == 0x11) return std::exchange(to->ints[k], v.v[0] != 0) != (v.v[0] != 0);
-    float* at = type == 0x12 && !some && to->type != kProperties ? &to->floats[k] : to->numbers(k);
+    if ((type == 0x109 && (v.n != 16 || some)) || (type != 0x109 && v.n > 4)) return false;
+    if (type == 0x12 && !some && v.n != 1) return false;
+    float* at = type == 0x12 && !some && to->type != kProperties ? &to->floats[k] : to->numbers(k, v.n);
     bool changed = false;
     for (u32 i = 0; i < v.n; ++i)
         if (!std::isnan(v.v[i])) changed |= std::exchange(at[some ? part(parts + 1, i) : i], v.v[i]) != v.v[i];

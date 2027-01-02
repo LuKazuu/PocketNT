@@ -293,7 +293,8 @@ struct Owner : IUnknown {  // of a tracker: it is told where that is
     }
 };
 
-static int compositor(bool brush_matrix = false) {
+static int compositor(const char* mode = nullptr) {
+    const auto only = [&](const char* name) { return mode && !strcmp(mode, name); };
     HWND h = make("Windows.UI.Composition");
     struct Options { DWORD size, thread, apartment; };
     HMODULE base = LoadLibraryA("combase.dll");
@@ -396,7 +397,7 @@ static int compositor(bool brush_matrix = false) {
         }
         return status == 1 ? "complete" : "not heard of";
     };
-    if (brush_matrix) {
+    if (only("--brush-matrix")) {
         const GUID brush2 = {0xd27174d5, 0x64f5, 0x4692, {0x9d, 0xc7, 0x71, 0xb6, 0x1d, 0x7e, 0x58, 0x80}};
         place(sprite(colour({255,255,255,255}), all), 218, 70, 86);
         void* b = picture(drawn, 0);  // center a 40x20 texture at (10,20) in a 60x60 sprite
@@ -422,6 +423,40 @@ static int compositor(bool brush_matrix = false) {
             return at(30,15) == red && at(30,30) == green && at(30,47) == blue && at(15,30) == white;
         });
         sample("identity again", {1,0,0,1,0,0}, identity);
+        ReleaseDC(0, screen);
+        DestroyWindow(h);
+        return !ok;
+    }
+    if (only("--matrix-expression")) {
+        // These two matrices do not commute: changing only the order moves a different pair of pixels.
+        struct M4 { float a[16]; };
+        const M4 translate{{1,0,0,0, 0,1,0,0, 0,0,1,0, 10,5,0,1}}, scale{{2,0,0,0, 0,2,0,0, 0,0,1,0, 0,0,0,1}};
+        place(sprite(colour({255,255,255,255}), all), 212, 75, 92);
+        void* v = place(sprite(colour({255,255,0,0}), all), 218, 85, 10);
+        void *set = nullptr, *expression = nullptr;
+        CK(call(c1, 18, &set));  // CreatePropertySet
+        CK(call(set, 8, (void*)Name(L"First"), translate));  // InsertMatrix4x4
+        CK(call(set, 8, (void*)Name(L"Second"), scale));
+        CK(call(c1, 14, (void*)Name(L"p.First * p.Second"), &expression));
+        CK(call(as(expression, kAnimation), 12, (void*)Name(L"p"), as(set, kObject)));
+        CK(call(as(v, kObject), 9, (void*)Name(L"TransformMatrix"), as(expression, kAnimation)));
+        HDC screen = GetDC(0);
+        POINT origin{218, 85};
+        ClientToScreen(h, &origin);
+        auto read = [&](int x, int y) { return GetPixel(screen, origin.x + x, origin.y + y); };
+        auto check = [&](const char* name, bool reversed) {
+            bool done = !strcmp(commit(), "complete");
+            const COLORREF red = RGB(255,0,0), white = RGB(255,255,255);
+            bool ok = done && read(2,2) == white && read(25,15) == red &&
+                      read(12,8) == (reversed ? red : white) && read(35,25) == (reversed ? white : red);
+            printf("%s: %s\n", name, ok ? "PASS" : "FAIL");
+            if (!ok) printf("  sampled pixels: %06lx %06lx %06lx %06lx\n", read(2,2), read(25,15), read(12,8), read(35,25));
+            return ok;
+        };
+        bool ok = check("translation then scale", false);
+        CK(call(set, 8, (void*)Name(L"First"), scale));
+        CK(call(set, 8, (void*)Name(L"Second"), translate));
+        ok &= check("scale then translation", true);
         ReleaseDC(0, screen);
         DestroyWindow(h);
         return !ok;
@@ -535,13 +570,13 @@ static int compositor(bool brush_matrix = false) {
 }
 
 int main(int argc, char** argv) {
-    const bool brush_matrix = argc == 2 && !strcmp(argv[1], "--brush-matrix");
-    if (argc > 1 && !brush_matrix) g_driver = D3D_DRIVER_TYPE_HARDWARE;
+    const char* const mode = argc == 2 && !strncmp(argv[1], "--", 2) ? argv[1] : nullptr;  // one part alone
+    if (argc > 1 && !mode) g_driver = D3D_DRIVER_TYPE_HARDWARE;
     setvbuf(stdout, 0, _IONBF, 0);
     WNDCLASSA wc = {};
     wc.lpfnWndProc = DefWindowProcA;
     wc.lpszClassName = "graphics";
     RegisterClassA(&wc);
-    if (brush_matrix) return compositor(true);
+    if (mode) return compositor(mode);
     return direct3d(DXGI_SWAP_EFFECT_DISCARD) || direct3d(DXGI_SWAP_EFFECT_FLIP_DISCARD) || direct3d(DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL) || direct2d() || composition() || compositor();
 }
