@@ -49,7 +49,8 @@ second while something is drawn, 64 times when nothing happens.
 **Shared images.** Sections in Windows' files are not aligned to pages, so the files cannot be mapped as they
 are. For everything in `C:\Windows` and `C:\Program Files`, `image.cpp` keeps a copy next to the root
 (`rootfs.images`) that can be: laid out as in memory, and relocated to an address of its own, the same in every
-process. The pages of a DLL are then in memory once, and the phone can drop them and read them again. On the
+process. The pages of a DLL are then in memory once, and the phone can drop them and read them again.
+Libraries of .NET for any processor have a 32-bit header and hardly a page that depends on the address: they are shared, too, and mapped below 4 GB. On the
 Pixel the desktop's 13 processes take about 255 MB this way and 620 MB without. A copy is made when an image is first
 used, and again when its file has changed. This also covers installed programs under the user's `AppData`; daily cleanup removes stale entries and trims
 the cache to 1 GiB. When an image was last used is the time of an empty file in `rootfs.images/used`: the image itself is only read, so roots that are
