@@ -816,12 +816,12 @@ static NTSTATUS map_image_impl(const std::shared_ptr<Section>& sec, u64& base, u
         base = at;
     else at = base ? base : img.image_base;
     NTSTATUS s = base && aside ? st::SUCCESS
-                 : !base && below && at + img.size_of_image > below
+                 : !base && (!at || (below && at + img.size_of_image > below))
                      ? st::CONFLICTING_ADDRESSES
                      : as.map_view(at, img.size_of_image, MEM_IMAGE, PAGE_READWRITE, -1, 0, false, sec, 0, 0, behind);
     if (!nt_success(s)) {
         if (base) return s;  // caller asked for a fixed address
-        if (!img.reloc_rva && !(img.dll_characteristics & 0x40) && !img.il_alone) return st::CONFLICTING_ADDRESSES;
+        if (!img.reloc_rva && !(img.dll_characteristics & 0x40) && !img.il_alone && img.image_base) return st::CONFLICTING_ADDRESSES;
         at = 0;
         s = as.map_view(at, img.size_of_image, MEM_IMAGE, PAGE_READWRITE, -1, 0, false, sec, img.x86() ? 0x7FFFFFFF : img.wide ? below : 0xFFFFFFFF, 0, behind);
         if (!nt_success(s)) return s;
