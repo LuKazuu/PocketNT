@@ -57,7 +57,7 @@ NTSYS(NtUserGetPointerInfoList) {
     if (!c.arg(7)) return 1;
     const bool pressed = down || (!up && (m.wParam & 1));
     const Info sample{4,1,m.time,0x2002u | (pressed ? 0x14u : 0) | (down ? 0x10000u : up ? 0x40000u : 0x20000u),
-        ~0ull,m.hwnd,m.x,m.y,0,0,m.x,m.y,0,0,m.time,1,0,u32(m.wParam),0,down?1u:up?2u:0u,0};
+        ~0ull,m.hwnd,m.x,m.y,0,0,m.x,m.y,0,0,m.time,1,0,u32(m.wParam),m.pointer_counter,down?1u:up?2u:0u,0};
     std::memcpy(gp<void>(c.arg(7)), &sample, sizeof(sample));
     return 1;
 }

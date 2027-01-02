@@ -252,6 +252,7 @@ struct Msg {
     bool raw = false;  // a mouse event whose window part (hit test) is still to be asked
     bool still = false;  // not the user has moved the mouse, but the windows under it (look_under_mouse) or a program (mouse_put)
     bool pointer_delivery = false;  // genuine queue input translated for the receiver, never a posted message
+    u64 pointer_counter = 0;  // receipt time of the queued mouse frame
 };
 
 struct Timer {
@@ -291,6 +292,7 @@ struct LlMouse {
     i32 to_x = 0, to_y = 0;        // what was said of it, and how far a mouse went
     i32 by[2] = {};
     bool relative = false;
+    u64 pointer_counter = 0;  // keep the original timestamp through a delayed hook
 };
 
 struct Queue {
