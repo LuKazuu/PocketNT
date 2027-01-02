@@ -69,6 +69,13 @@ static IPin* find_pin(IBaseFilter* filter, PIN_DIRECTION direction, const GUID* 
     return found;
 }
 
+static bool connect_pins(IGraphBuilder* graph, IPin* out, IPin* in) {
+    const bool ok = out && in && SUCCEEDED(graph->Connect(out, in));
+    if (out) out->Release();
+    if (in) in->Release();
+    return ok;
+}
+
 class FrameCounter final : public ISampleGrabberCB {
 public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
@@ -130,7 +137,7 @@ static bool decode_one_second() {
                                    reinterpret_cast<void**>(&null_renderer)))) {
         AM_MEDIA_TYPE wanted = {};
         wanted.majortype = MEDIATYPE_Video;
-        wanted.subtype = GUID_NULL;
+        wanted.subtype = MEDIASUBTYPE_YUY2;
         wanted.formattype = GUID_NULL;
         counter = new FrameCounter;
         ok = SUCCEEDED(grabber->SetMediaType(&wanted)) &&
@@ -141,23 +148,30 @@ static bool decode_one_second() {
              SUCCEEDED(graph->AddFilter(null_renderer, L"null renderer"));
     }
 
-    IPin* source_out = ok ? find_pin(source, PINDIR_OUTPUT, nullptr) : nullptr;
-    IPin* splitter_in = ok ? find_pin(splitter, PINDIR_INPUT, nullptr) : nullptr;
-    IPin* splitter_out = ok ? find_pin(splitter, PINDIR_OUTPUT, &MEDIATYPE_Video) : nullptr;
-    IPin* decoder_in = ok ? find_pin(decoder, PINDIR_INPUT, &MEDIATYPE_Video) : nullptr;
-    IPin* decoder_out = ok ? find_pin(decoder, PINDIR_OUTPUT, &MEDIATYPE_Video) : nullptr;
-    IPin* grabber_in = ok ? find_pin(grabber_filter, PINDIR_INPUT, nullptr) : nullptr;
-    IPin* grabber_out = ok ? find_pin(grabber_filter, PINDIR_OUTPUT, nullptr) : nullptr;
-    IPin* renderer_in = ok ? find_pin(null_renderer, PINDIR_INPUT, nullptr) : nullptr;
-
-    ok = ok && source_out && splitter_in && splitter_out && decoder_in && decoder_out &&
-         grabber_in && grabber_out && renderer_in &&
-         SUCCEEDED(graph->Connect(source_out, splitter_in)) &&
-         SUCCEEDED(graph->Connect(splitter_out, decoder_in)) &&
-         SUCCEEDED(graph->Connect(decoder_out, grabber_in)) &&
-         SUCCEEDED(graph->Connect(grabber_out, renderer_in)) &&
-         SUCCEEDED(graph->QueryInterface(IID_IMediaControl, reinterpret_cast<void**>(&control))) &&
-         SUCCEEDED(graph->QueryInterface(IID_IMediaEvent, reinterpret_cast<void**>(&events)));
+    if (ok) {
+        ok = connect_pins(graph,
+                          find_pin(source, PINDIR_OUTPUT, nullptr),
+                          find_pin(splitter, PINDIR_INPUT, nullptr));
+    }
+    if (ok) {
+        ok = connect_pins(graph,
+                          find_pin(splitter, PINDIR_OUTPUT, &MEDIATYPE_Video),
+                          find_pin(decoder, PINDIR_INPUT, &MEDIATYPE_Video));
+    }
+    if (ok) {
+        ok = connect_pins(graph,
+                          find_pin(decoder, PINDIR_OUTPUT, &MEDIATYPE_Video),
+                          find_pin(grabber_filter, PINDIR_INPUT, nullptr));
+    }
+    if (ok) {
+        ok = connect_pins(graph,
+                          find_pin(grabber_filter, PINDIR_OUTPUT, nullptr),
+                          find_pin(null_renderer, PINDIR_INPUT, nullptr));
+    }
+    if (ok) {
+        ok = SUCCEEDED(graph->QueryInterface(IID_IMediaControl, reinterpret_cast<void**>(&control))) &&
+             SUCCEEDED(graph->QueryInterface(IID_IMediaEvent, reinterpret_cast<void**>(&events)));
+    }
 
     if (ok && SUCCEEDED(control->Run())) {
         long event = 0;
@@ -165,10 +179,6 @@ static bool decode_one_second() {
         control->Stop();
     }
 
-    IPin* pins[] = {source_out, splitter_in, splitter_out, decoder_in,
-                    decoder_out, grabber_in, grabber_out, renderer_in};
-    for (IPin* pin : pins)
-        if (pin) pin->Release();
     if (control) control->Release();
     if (events) events->Release();
     if (grabber) grabber->Release();
