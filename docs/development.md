@@ -308,6 +308,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `cases` | Files, and keys and values of the registry, are found by names in another case, with letters beyond a to z, and are not made twice; a file is renamed to its own name in another case; programs get capital and small letters, and compare names, as on Windows |
 | `newkey` | The security of a new registry key: what it is made with, or what its parent has for the keys below it; labels; what a change does |
 | `fontcode` | Glyphs whose parts the instructions of their font put in place, with a font that the test makes: each kind of instruction, and programs with faults |
+| `touches` | Fingers, put in with Windows' own functions for that: WM_POINTER messages, what the functions for them say, WM_TOUCH, and the mouse for what no window took |
 | `slantedletters` | How far letters are slanted in a font without italic ones, and a contour that has control points of curves only, with a font that the test makes |
 | `glyphoutline` | What GetGlyphOutline says: how large a glyph is, where it starts, its pictures and contours, also through a matrix and of a font that is turned, slanted or made bold, with a font that the test makes |
 | `glyphsides` | Where a glyph goes that starts elsewhere in `hmtx` than in its outline, alone and made of others, its widths, and text drawn with it |

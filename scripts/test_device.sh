@@ -292,6 +292,7 @@ if command -v zig >/dev/null; then
     guest unanswered -lrpcrt4
     [ -n "${X86:-}" ] || guest pointerqpc -luser32
     guest pointers -luser32
+    guest touches -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -luser32
     guest pointermove -luser32
     guest pointerwindow -luser32
     guest clrhost

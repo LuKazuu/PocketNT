@@ -42,6 +42,8 @@
 
 namespace pn {
 
+namespace win32k { bool touch_screen(); }  // touch.cpp
+
 // ---- hive files ------------------------------------------------------------------------------
 //
 // A regf file is a 4 KB base block followed by hive bins. Every structure lives in a cell,
@@ -2325,6 +2327,13 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     RegNode* state = &machine;
     for (const char16_t* k : {u"SOFTWARE", u"Microsoft", u"Windows", u"CurrentVersion", u"Setup", u"State"}) state = &ensure(*state, k, false);
     set_sz(*state, u"ImageState", u"IMAGE_STATE_COMPLETE");
+
+    // user32 has SM_DIGITIZER and SM_MAXIMUMTOUCHES from here: NID_INTEGRATED_TOUCH, _MULTI_INPUT and _READY in the low byte, ten above it.
+    if (win32k::touch_screen()) {
+        RegNode* tablet = &machine;
+        for (const char16_t* k : {u"SOFTWARE", u"Microsoft", u"Windows", u"Tablet PC"}) tablet = &ensure(*tablet, k, false);
+        set_dword(*tablet, u"IsTabletPC", 0xC1 | 10 << 8);
+    }
 
     // What Windows Installer finds on a computer with Windows installed. It removes the keys it leaves
     // empty, up to one it still has open, which Patches keeps it from; and it removes a program's folders
