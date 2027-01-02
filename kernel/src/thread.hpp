@@ -57,6 +57,7 @@ struct Process : Object {
     u64 main_tid = 0;
     u64 main_teb = 0;
     SectionImageInformation image{};
+    std::atomic<u32> execute_flags{0};  // ProcessExecuteFlags once the program changed them (SetProcessDEPPolicy); 0: as its image says
     std::u16string command_line;
     // Until it has a cell, and debugger_of() (nt/debug.cpp) looks there.
     int debug_host_pid = 0;

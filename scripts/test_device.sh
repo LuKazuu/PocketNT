@@ -359,6 +359,8 @@ if command -v zig >/dev/null; then
     guest shortdib -lgdi32 -luser32
     guest rop2 -lgdi32 -luser32
     guest resample
+    guest dep
+    cpu=x86 dir=build/guest/x86 guest dep86  # always for x86
     cpu=x86_64 dir=build/guest/x64 guest x64 -lole32 -lopengl32 -lgdi32 -luser32 -fexceptions  # always for x64
     cpu=x86_64 dir=build/guest/x64 guest splitlock  # always for x64
     cpu=x86_64 dir=build/guest/x64 guest readback  # always for x64
@@ -421,7 +423,8 @@ for n in "${names[@]}"; do
         adb shell "cd $PNT_DIR && TZ=Asia/Kolkata $env timeout 120 ./pocketnt --root rootfs $args cmd.exe /c C:\\\\t\\\\$n.cmd 2>&1; echo \"[exit \$?]\"" |
             tr -d '\r' | LC_ALL=C sed -e '/^<[0-9]*> \[hard error\]/d' -e '/^\[gpu\] a transfer of a depth/d' -e '/^<[0-9]*> \[win32k\] no more user handles/d' >"$tmp/$n.out"
         # It ends by mistakes, of which the kernel says more in its log; the test reads what it writes down.
-        [ "$n" = crashlog ] && LC_ALL=C sed -i.bak -e '/^<[0-9]*> /d' "$tmp/$n.out"
+        # So does a child of dep, whose handler is refused, as the test wants.
+        [[ $n == crashlog || $n == dep ]] && LC_ALL=C sed -i.bak -e '/^<[0-9]*> /d' "$tmp/$n.out"
         # Mali has no distances that cull: see test_gpu.sh. Only that one scene may differ for it.
         if [ "$n" = gpu ] && grep -q "^culled: DIFFERENT" "$tmp/$n.out" && [ "$(adb shell getprop ro.hardware.egl </dev/null | tr -d '\r')" = mali ]; then
             all=$(sed -n 's/^[0-9]* of \([0-9]*\) scenes.*/\1/p' "$tmp/$n.out")
