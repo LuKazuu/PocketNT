@@ -424,8 +424,9 @@ sync of VS Code's settings ([#1595](https://github.com/everettjf/PocketNT/issues
 - SCP: Containment Breach (from Discord): white boxes in place of its font, and then a *Memory Access Violation*. It is made with Blitz3D, for DirectX 7.
 - MPEG-1 films in 32-bit games ([#1476](https://github.com/everettjf/PocketNT/pull/1476)): Windows' decoder refuses the film there, after it has asked `CompPkgSup.dll`. ARM64 and x64 programs play them. If that is a question of its licence,
   it stays so.
-- Warcraft III with `-opengl` is drawn wrong on an Adreno 619, its menu too (from Telegram, with a log). It was so in 0.6.3 and is in 0.6.5.
+- Warcraft III with `-opengl` is drawn wrong on an Adreno 619, its menu too (from Telegram, with a log). It was so in 0.6.3 and is in 0.6.5. Without `-opengl` it stays white, and without the GPU it is right.
 - **Windows that are transparent**: ArkMates, a pet on the desktop made with Electron and WebGL, stands in a black box on an Adreno ([#1669](https://github.com/everettjf/PocketNT/issues/1669)).
+- Fonts with PostScript outlines (`.otf`) in GDI and in the font viewer ([#1684](https://github.com/everettjf/PocketNT/issues/1684)).
 - Blox7 reads from where nothing is, again and again ([#1680](https://github.com/everettjf/PocketNT/issues/1680)). 0.6.6 only keeps the log small.
 - *Free up space* offers the downloaded Windows file, 6 to 7 GB, once Windows is installed ([#1672](https://github.com/everettjf/PocketNT/issues/1672)).
 - **Slow small things** ([#1653](https://github.com/everettjf/PocketNT/issues/1653)): a message to another window takes 284 µs and a line of text in GDI 3 ms, and programs that ask for the time often pay for a system call each time.
