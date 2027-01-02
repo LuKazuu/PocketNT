@@ -2,8 +2,8 @@
 // through the kernel's pntmpeg alias.
 #include <windows.h>
 #include <dshow.h>
-#include <qedit.h>
 #include <wmcodecdsp.h>
+#include <amvideo.h>
 #include <stdio.h>
 #include <wchar.h>
 
@@ -11,8 +11,6 @@
 //   ffmpeg -f lavfi -i testsrc=size=1280x720:rate=60 -frames:v 60 -an \
 //          -c:v mpeg1video -r 60 -b:v 2M -g 30 -bf 2 -f mpeg mpeg1.mpg
 static const wchar_t kClip[] = L"C:\\t\\mpeg1.mpg";
-static const CLSID kSampleGrabber = {0xc1f400a0, 0x3f08, 0x11d3, {0x9f, 0x0b, 0x00, 0x60, 0x08, 0x03, 0x9e, 0x37}};
-static const CLSID kNullRenderer = {0xc1f400a4, 0x3f08, 0x11d3, {0x9f, 0x0b, 0x00, 0x60, 0x08, 0x03, 0x9e, 0x37}};
 
 static bool contains_ignore_case(const wchar_t* text, const wchar_t* part) {
     const size_t n = wcslen(part);
@@ -76,38 +74,6 @@ static bool connect_pins(IGraphBuilder* graph, IPin* out, IPin* in) {
     return ok;
 }
 
-class FrameCounter final : public ISampleGrabberCB {
-public:
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
-        if (!out) return E_POINTER;
-        *out = nullptr;
-        if (iid == __uuidof(IUnknown) || iid == __uuidof(ISampleGrabberCB)) {
-            *out = static_cast<ISampleGrabberCB*>(this);
-            AddRef();
-            return S_OK;
-        }
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs_); }
-    ULONG STDMETHODCALLTYPE Release() override {
-        const ULONG n = InterlockedDecrement(&refs_);
-        if (!n) delete this;
-        return n;
-    }
-    HRESULT STDMETHODCALLTYPE SampleCB(double, IMediaSample* sample) override {
-        BYTE* data = nullptr;
-        if (sample && SUCCEEDED(sample->GetPointer(&data)) && data && sample->GetActualDataLength() > 0)
-            InterlockedIncrement(&frames_);
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE BufferCB(double, BYTE*, long) override { return S_OK; }
-    bool any() const { return InterlockedCompareExchange(&frames_, 0, 0) > 0; }
-
-private:
-    volatile LONG refs_ = 1;
-    mutable volatile LONG frames_ = 0;
-};
-
 static bool decode_one_second() {
     IGraphBuilder* graph = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FilterGraph, nullptr, CLSCTX_INPROC_SERVER, IID_IGraphBuilder,
@@ -117,38 +83,17 @@ static bool decode_one_second() {
     IBaseFilter* source = nullptr;
     IBaseFilter* splitter = nullptr;
     IBaseFilter* decoder = nullptr;
-    IBaseFilter* grabber_filter = nullptr;
-    IBaseFilter* null_renderer = nullptr;
-    ISampleGrabber* grabber = nullptr;
     IMediaControl* control = nullptr;
     IMediaEvent* events = nullptr;
     bool ok = false;
-    FrameCounter* counter = nullptr;
 
     if (SUCCEEDED(graph->AddSourceFilter(kClip, L"MPEG-1 source", &source)) &&
         SUCCEEDED(CoCreateInstance(CLSID_MPEG1Splitter, nullptr, CLSCTX_INPROC_SERVER, IID_IBaseFilter,
                                    reinterpret_cast<void**>(&splitter))) &&
         SUCCEEDED(CoCreateInstance(CLSID_CMpegVideoCodec, nullptr, CLSCTX_INPROC_SERVER, IID_IBaseFilter,
                                    reinterpret_cast<void**>(&decoder))) &&
-        SUCCEEDED(CoCreateInstance(kSampleGrabber, nullptr, CLSCTX_INPROC_SERVER, IID_IBaseFilter,
-                                   reinterpret_cast<void**>(&grabber_filter))) &&
-        SUCCEEDED(grabber_filter->QueryInterface(__uuidof(ISampleGrabber), reinterpret_cast<void**>(&grabber))) &&
-        SUCCEEDED(CoCreateInstance(kNullRenderer, nullptr, CLSCTX_INPROC_SERVER, IID_IBaseFilter,
-                                   reinterpret_cast<void**>(&null_renderer)))) {
-        AM_MEDIA_TYPE wanted = {};
-        wanted.majortype = MEDIATYPE_Video;
-        wanted.subtype = MEDIASUBTYPE_YUY2;
-        wanted.formattype = GUID_NULL;
-        counter = new FrameCounter;
-        ok = SUCCEEDED(grabber->SetMediaType(&wanted)) &&
-             SUCCEEDED(grabber->SetCallback(counter, 0)) &&
-             SUCCEEDED(graph->AddFilter(splitter, L"MPEG-1 splitter")) &&
-             SUCCEEDED(graph->AddFilter(decoder, L"MPEG video decoder")) &&
-             SUCCEEDED(graph->AddFilter(grabber_filter, L"frame grabber")) &&
-             SUCCEEDED(graph->AddFilter(null_renderer, L"null renderer"));
-    }
-
-    if (ok) {
+        SUCCEEDED(graph->AddFilter(splitter, L"MPEG-1 splitter")) &&
+        SUCCEEDED(graph->AddFilter(decoder, L"MPEG video decoder"))) {
         ok = connect_pins(graph,
                           find_pin(source, PINDIR_OUTPUT, nullptr),
                           find_pin(splitter, PINDIR_INPUT, nullptr));
@@ -159,14 +104,13 @@ static bool decode_one_second() {
                           find_pin(decoder, PINDIR_INPUT, &MEDIATYPE_Video));
     }
     if (ok) {
-        ok = connect_pins(graph,
-                          find_pin(decoder, PINDIR_OUTPUT, &MEDIATYPE_Video),
-                          find_pin(grabber_filter, PINDIR_INPUT, nullptr));
-    }
-    if (ok) {
-        ok = connect_pins(graph,
-                          find_pin(grabber_filter, PINDIR_OUTPUT, nullptr),
-                          find_pin(null_renderer, PINDIR_INPUT, nullptr));
+        // Render the decoder's video with the graph's default renderer, which
+        // sets up its window. The old Sample Grabber only takes VIDEOINFOHEADER,
+        // while the DTV decoder's output is VIDEOINFOHEADER2.
+        IPin* output = find_pin(decoder, PINDIR_OUTPUT, &MEDIATYPE_Video);
+        const HRESULT hr = output ? graph->Render(output) : E_FAIL;
+        if (output) output->Release();
+        ok = SUCCEEDED(hr);
     }
     if (ok) {
         ok = SUCCEEDED(graph->QueryInterface(IID_IMediaControl, reinterpret_cast<void**>(&control))) &&
@@ -175,23 +119,44 @@ static bool decode_one_second() {
 
     if (ok && SUCCEEDED(control->Run())) {
         long event = 0;
-        events->WaitForCompletion(30000, &event);
+        ok = SUCCEEDED(events->WaitForCompletion(30000, &event));
         control->Stop();
+    }
+
+    LONG not_dropped = 0;
+    int drawn = 0;
+    IEnumFilters* filters = nullptr;
+    if (graph && SUCCEEDED(graph->EnumFilters(&filters)) && filters) {
+        IBaseFilter* filter = nullptr;
+        while (filters->Next(1, &filter, nullptr) == S_OK) {
+            IQualProp* quality = nullptr;
+            if (SUCCEEDED(filter->QueryInterface(IID_IQualProp, reinterpret_cast<void**>(&quality))) && quality) {
+                int frames = 0;
+                quality->get_FramesDrawn(&frames);
+                drawn += frames;
+                quality->Release();
+            }
+            IAMDroppedFrames* dropped_frames = nullptr;
+            if (SUCCEEDED(filter->QueryInterface(IID_IAMDroppedFrames,
+                                                 reinterpret_cast<void**>(&dropped_frames))) && dropped_frames) {
+                LONG n = 0;
+                dropped_frames->GetNumNotDropped(&n);
+                not_dropped += n;
+                dropped_frames->Release();
+            }
+            filter->Release();
+        }
+        filters->Release();
     }
 
     if (control) control->Release();
     if (events) events->Release();
-    if (grabber) grabber->Release();
-    if (null_renderer) null_renderer->Release();
-    if (grabber_filter) grabber_filter->Release();
     if (decoder) decoder->Release();
     if (splitter) splitter->Release();
     if (source) source->Release();
     if (graph) graph->Release();
 
-    const bool frames = ok && counter && counter->any();
-    if (counter) counter->Release();
-    return frames;
+    return ok && (drawn > 0 || not_dropped > 0);
 }
 
 int main() {
